@@ -1,6 +1,15 @@
 (function () {
   if (window.AblationTestsToolConfig) return;
 
+  // The fragile configuration of the CPC18 article (Section 3.6, the original protocol, kept as a contrast) as a
+  // second metric of the same case: the stable metric with the _fragile file and a context note of its own.
+  function cpc18Fragile(stable, file) {
+    return Object.assign({}, stable, {
+      contextKey: 'caseContextCpc18Fragile',
+      table: Object.assign({}, stable.table, { file: file })
+    });
+  }
+
   window.AblationTestsToolConfig = {
     toolId: 'AblationTests',
     title: 'Ablation Tests',
@@ -128,6 +137,7 @@
             // BourginMLP batch_size x learning_rate factorial (9 conditions x 800 seeds).
             scale: 'percent',
             lowerIsBetter: true,
+            mcFamily: 'lognormal',
             table: {
               file: '../raw_data/cpc18_ablation_b1_table.csv',
               metricColumn: ['mse_x100', 'MSE x100', 'mse'],
@@ -150,6 +160,7 @@
             // SparseMLP epsilon x learning_rate factorial (9 conditions x 800 seeds).
             scale: 'percent',
             lowerIsBetter: true,
+            mcFamily: 'lognormal',
             table: {
               file: '../raw_data/cpc18_ablation_b3_table.csv',
               metricColumn: ['mse_x100', 'MSE x100', 'mse'],
@@ -183,10 +194,17 @@
       },
       cpc18: {
         b1: 'yaml',
-        b3: 'yaml'
+        b3: 'yaml',
+        b1Fragile: 'yaml',
+        b3Fragile: 'yaml'
       }
     },
     selectAllByDefault: true,
     defaultAutoselectCount: 4
   };
+  (function () {
+    var m = window.AblationTestsToolConfig.presets.cpc18.metrics;
+    m.b1Fragile = cpc18Fragile(m.b1, '../raw_data/cpc18_ablation_b1_table_fragile.csv');
+    m.b3Fragile = cpc18Fragile(m.b3, '../raw_data/cpc18_ablation_b3_table_fragile.csv');
+  })();
 })();

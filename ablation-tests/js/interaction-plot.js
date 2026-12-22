@@ -141,17 +141,24 @@
 
     var cL = window.SharedChartLegend;
     var palette = (cL && cL.getDataPalette) ? cL.getDataPalette() : null;
-    var defaultColors = ['#58a6ff', '#d29922', '#3fb950', '#bc8cff', '#f85149', '#6e7681'];
+    var defaultColors = ['#0171ba', '#78b01c', '#f6ae2d', '#f23535', '#a66497', '#769393'];   // GUI palette order
+
+    var factorName = function (field) {
+      var core = window.StatMlvaComparisonI18nCore;
+      return core && core.factorLabel ? core.factorLabel(copy, field) : String(field).replace(/_/g, ' ');
+    };
+    var meanAxis = copy.interactionMeanAxis || 'Mean metric';
 
     plots.forEach(function (plot, pi) {
       var canvasId = 'interaction-chart-' + pi;
       var btnId = 'btn-expand-interaction-' + pi;
+      var plotTitle = factorName(plot.lineFactor) + ' vs. ' + factorName(plot.xFactor);
       var wrap = document.createElement('section');
       wrap.className = 'panel panel-chart card shared-plot-card';
       wrap.innerHTML =
         '<div class="card-headline shared-plot-headline">' +
-        '<h3 class="shared-plot-title">' + escapeHtml(plot.lineFactor) + ' vs ' + escapeHtml(plot.xFactor) + '</h3>' +
-        '<button id="' + btnId + '" class="btn-outline btn-chart-expand" type="button">Expand</button>' +
+        '<h3 class="shared-plot-title">' + escapeHtml(plotTitle) + '</h3>' +
+        '<button id="' + btnId + '" class="btn-outline btn-chart-expand" type="button">' + escapeHtml(copy.expand || 'Expand') + '</button>' +
         '</div>' +
         '<div class="chart-wrap"><canvas id="' + canvasId + '" class="shared-plot-canvas"></canvas></div>';
       container.appendChild(wrap);
@@ -187,8 +194,8 @@
       var options = cL ? cL.buildChartOptions({
         responsive: true, maintainAspectRatio: false,
         scales: {
-          x: cL.buildCategoryScale(plot.xFactor),
-          y: cL.buildLinearScale('Mean metric', yMin, yMax),
+          x: cL.buildCategoryScale(factorName(plot.xFactor)),
+          y: cL.buildLinearScale(meanAxis, yMin, yMax),
         },
         plugins: {
           legend: cL.createLegendOptions({ position: 'top' }),
@@ -197,8 +204,8 @@
       }) : {
         responsive: true, maintainAspectRatio: false,
         scales: {
-          x: { title: { display: true, text: plot.xFactor } },
-          y: { title: { display: true, text: 'Mean metric' }, min: yMin, max: yMax },
+          x: { title: { display: true, text: factorName(plot.xFactor) } },
+          y: { title: { display: true, text: meanAxis }, min: yMin, max: yMax },
         },
       };
 
@@ -222,7 +229,7 @@
       if (btn) {
         btn.addEventListener('click', (function (cid, title) {
           return function () { openInteractionModal(cid, title); };
-        })(canvasId, plot.lineFactor + ' vs ' + plot.xFactor));
+        })(canvasId, plotTitle));
       }
     });
 

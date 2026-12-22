@@ -7,7 +7,7 @@
     "support": {
       "intro": {
         "en": "If this work was useful to you, consider giving a star to the {repo_link} and citing these works:",
-        "es": "Si este trabajo te ha resultado \u00fatil, considera dar una estrella al {repo_link} o citar estos trabajos:"
+        "es": "Si este trabajo te ha resultado \u00fatil, considera dar una estrella al {repo_link} y citar estos trabajos:"
       },
       "repo": {
         "url": "https://github.com/enheragu/mlv-tools",
@@ -45,6 +45,7 @@
     "ModelInspector": { "category_id": "mlv-tools" },
     "ReplicationAndComparison": { "category_id": "mlv-tools" },
     "AblationTests": { "category_id": "mlv-tools" },
-    "StandardizingComparisons": { "category_id": "mlv-tools" }
+    "StandardizingComparisons": { "category_id": "mlv-tools" },
+    "CrossMachine": { "category_id": "mlv-tools" }
   }
 }

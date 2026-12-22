@@ -285,3 +285,24 @@
   margin: 2rem auto;
   text-align: center;
 }
+
+/* Presets with several datasets (detection: KAIST and LLVIP) stack one card per dataset. */
+.inspector-section > .inspector-card + .inspector-card {
+  margin-top: 1.25rem;
+}
+
+/* Hardware card: main-run text, machine tables, and the link to the cross-machine tool. */
+.inspector-hw-main {
+  margin: 0 0 .9rem;
+  font-size: var(--txt-md);
+  line-height: 1.5;
+}
+
+.inspector-hw-table {
+  margin-bottom: 1rem;
+}
+
+.inspector-hw-link {
+  margin: .25rem 0 0;
+  font-size: var(--txt-md);
+}

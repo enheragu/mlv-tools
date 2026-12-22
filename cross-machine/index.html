@@ -1,0 +1,217 @@
+---
+layout: tool_document
+redirect_path: /mlv-tools/cross-machine
+meta_title: Replication Across Machines — MLV Tools
+meta_description: Check which results of repeated ML runs carry over to other GPUs, CPUs, and software stacks, with the per-trial data of the articles.
+webapp_description: Check which results of repeated ML runs carry over to other GPUs, CPUs, and software stacks.
+with_checkbox_list: true
+with_chart_legend: true
+with_chart_interactions: true
+with_histogram_chart: true
+header_title: Replication Across Machines
+header_subtitle: Which results carry over to other hardware and software
+intro_title: Same code and seeds, another machine
+intro_text: Compare the runs of the same seeds on other GPUs, CPUs, and software stacks. The data are the per-trial deposits of the articles, and the tables reproduce their cross-machine results.
+footer_report_enabled: true
+footer_report_label: Report problem
+footer_credits:
+  - role: author
+og_image: /mlv-tools/cross-machine/assets/og-image.svg
+og_image_alt: Replication Across Machines preview
+custom_css:
+  - /mlv-tools/assets/tool-core/mlva/comparison-shell.css
+  - css/style.css
+custom_js:
+  - https://cdn.jsdelivr.net/npm/chart.js@4/dist/chart.umd.min.js
+  - /mlv-tools/assets/tool-core/mlva/ui-core.js
+  - /mlv-tools/assets/tool-core/mlva/page-shell.js
+  - /mlv-tools/assets/tool-core/mlva/comparison-i18n-core.js
+  - /mlv-tools/assets/publications-config.js
+  - js/i18n.js
+  - js/stats.js
+  - js/app.js
+---
+<!--THEME_BODY-->
+  <div class="content-shell">
+
+    <section class="shared-tabbed-stack shared-tabbed-shell shared-tabbed-shell-lg shared-tabbed-shell-strip">
+      <div id="preset-tabs" class="shared-tablist shared-tablist-joined shared-tablist-fill" role="tablist" aria-label="Study"></div>
+      <div class="shared-tabbed-panel">
+        <p id="case-context-note" class="case-context-note" data-inline-cite></p>
+        <p id="fragile-note" class="xm-config-note hidden"></p>
+        <p id="xm-status" class="hint shared-status-hint" aria-live="polite"></p>
+        <main id="xm-main" class="hidden">
+          <div class="controls-grid shared-controls-grid">
+            <section class="metric-scope-block shared-tabbed-shell shared-tabbed-shell-lg shared-tabbed-shell-strip">
+              <div id="condition-tabs" class="shared-tablist shared-tablist-joined" role="tablist" aria-label="Condition"></div>
+              <div class="shared-tabbed-panel">
+                <div class="models-head-row panel-block">
+                  <h3 class="models-title-inline shared-card-title"><span id="units-label">Units</span></h3>
+                  <div class="shared-segmented-group shared-segmented-sm" role="group">
+                    <button id="btn-all" class="btn-ghost btn-sm" type="button">Select all</button>
+                    <button id="btn-clear" class="btn-ghost btn-sm" type="button">Clear</button>
+                  </div>
+                </div>
+                <div class="panel-block checkbox-wrapper checkbox-wrapper--models selector-block--framed">
+                  <div id="unit-list" class="checkbox-list checkbox-list--models"></div>
+                </div>
+                <div class="panel-block xm-select-row">
+                  <label id="reference-label" for="reference-select" class="decision-select-label">Reference</label>
+                  <select id="reference-select" class="decision-select"></select>
+                </div>
+              </div>
+            </section>
+
+            {% include widgets/widget_plot_card.html
+              title='Distribution of the runs'
+              title_id='hist-title'
+              button_id='btn-expand-hist'
+              canvas_id='hist-canvas'
+            %}
+          </div>
+        </main>
+      </div>
+    </section>
+
+    <section id="results-section" class="hidden">
+      {% include widgets/widget_section_heading.html
+        title_id='selected-title'
+        title='Selected condition'
+        emphasis='strong'
+      %}
+
+      {% capture summary_body %}
+        <p id="summary-note" class="results-note"></p>
+        <div class="results-table-wrap shared-results-table-wrap">
+          <table id="summary-table" class="results-table shared-results-table shared-results-table--num shared-results-table--head-center shared-results-table--zebra shared-results-table--hover"></table>
+        </div>
+      {% endcapture %}
+      {% include widgets/widget_content_box.html
+        panel_class='panel card xm-card'
+        title='Summary'
+        title_id='summary-title'
+        title_tone='accent'
+        body=summary_body
+      %}
+
+      {% capture matrix_body %}
+        <div id="matrix-modes" class="shared-segmented-group shared-segmented-sm" role="group"></div>
+        <p id="matrix-note" class="results-note"></p>
+        <div class="results-table-wrap shared-results-table-wrap">
+          <table id="matrix-table" class="results-table shared-results-table shared-results-table--num shared-results-table--head-center xm-matrix"></table>
+        </div>
+        <div id="shares-block" class="xm-shares hidden">
+          <p><strong id="shares-title">Variance of a single run</strong>: <span id="shares-text"></span></p>
+          <p id="shares-note" class="results-note"></p>
+        </div>
+      {% endcapture %}
+      {% include widgets/widget_content_box.html
+        panel_class='panel card xm-card'
+        title='Seed order and identity between units'
+        title_id='matrix-title'
+        title_tone='accent'
+        body=matrix_body
+      %}
+
+      <div class="decision-tree-grid xm-plot-grid">
+        {% capture scatter_extra %}
+          <div class="xm-scatter-selects">
+            <label><span id="scatter-x-label">Horizontal axis</span> <select id="scatter-x" class="decision-select"></select></label>
+            <label><span id="scatter-y-label">Vertical axis</span> <select id="scatter-y" class="decision-select"></select></label>
+          </div>
+          <p id="scatter-note" class="results-note"></p>
+        {% endcapture %}
+        {% include widgets/widget_plot_card.html
+          title='Same seed in two units'
+          title_id='scatter-title'
+          button_id='btn-expand-scatter'
+          canvas_id='scatter-canvas'
+          footer_extra=scatter_extra
+        %}
+        {% capture shift_extra %}
+          <p id="shift-note" class="results-note"></p>
+        {% endcapture %}
+        {% include widgets/widget_plot_card.html
+          card_id='shift-card'
+          title='Change against the reference'
+          title_id='shift-title'
+          button_id='btn-expand-shift'
+          canvas_id='shift-canvas'
+          footer_extra=shift_extra
+        %}
+      </div>
+
+      {% capture perseed_body %}
+        <p id="perseed-note" class="results-note"></p>
+        <div class="results-table-wrap shared-results-table-wrap">
+          <table id="perseed-table" class="results-table shared-results-table shared-results-table--num shared-results-table--head-center shared-results-table--zebra shared-results-table--hover"></table>
+        </div>
+      {% endcapture %}
+      <div id="perseed-block">
+      {% include widgets/widget_content_box.html
+        panel_class='panel card xm-card'
+        title='Per seed against the reference'
+        title_id='perseed-title'
+        title_tone='accent'
+        body=perseed_body
+      %}
+      </div>
+
+      {% include widgets/widget_section_heading.html
+        title_id='study-title'
+        title='All conditions'
+        emphasis='strong'
+      %}
+
+      {% capture study_body %}
+        <p id="study-note" class="results-note"></p>
+        <div class="results-table-wrap shared-results-table-wrap">
+          <table id="study-table" class="results-table shared-results-table shared-results-table--num shared-results-table--head-center shared-results-table--zebra shared-results-table--hover"></table>
+        </div>
+        <p id="study-extra" class="results-note"></p>
+      {% endcapture %}
+      {% include widgets/widget_content_box.html
+        panel_class='panel card xm-card'
+        title='All conditions'
+        title_id='study-table-title'
+        title_tone='accent'
+        body=study_body
+      %}
+
+      {% capture transfer_body %}
+        <p id="transfer-note" class="results-note"></p>
+        <div class="select-row xm-transfer-controls">
+          {% include mlva/widget_stepper_input.html
+            input_id='transfer-replicates'
+            label_id='transfer-replicates-label'
+            label_text='Bootstrap replicates'
+            min=1000 max=40000 step=1000 value=10000 delta=5000
+          %}
+          <button id="transfer-run" class="btn-primary" type="button">Compute</button>
+        </div>
+        <p id="transfer-status" class="hint shared-status-hint" aria-live="polite"></p>
+        <div class="results-table-wrap shared-results-table-wrap">
+          <table id="transfer-table" class="results-table shared-results-table shared-results-table--num shared-results-table--head-center shared-results-table--zebra shared-results-table--hover"></table>
+        </div>
+      {% endcapture %}
+      <div id="transfer-block" class="hidden">
+      {% include widgets/widget_content_box.html
+        panel_class='panel card xm-card'
+        title='Transfer probability'
+        title_id='transfer-title'
+        title_tone='accent'
+        body=transfer_body
+      %}
+      </div>
+    </section>
+  </div>
+
+  <div id="chart-modal-overlay" class="chart-modal-overlay hidden" onclick="event.target===this && window.CrossMachineApp && window.CrossMachineApp.closeChartModal()">
+    <div class="chart-modal" onclick="event.stopPropagation()">
+      <div class="chart-modal-head">
+        <h3 id="chart-modal-title" class="shared-plot-modal-title"></h3>
+        <button id="btn-close-chart-modal" class="btn-outline btn-chart-close" type="button">Close</button>
+      </div>
+      <canvas id="chart-modal-canvas"></canvas>
+    </div>
+  </div>

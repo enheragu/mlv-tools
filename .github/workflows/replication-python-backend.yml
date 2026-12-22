@@ -4,10 +4,12 @@ on:
   push:
     paths:
       - 'replication-and-comparison/python/**'
+      - 'assets/tool-core/mlva/pyodide-analysis.js'
       - '.github/workflows/replication-python-backend.yml'
   pull_request:
     paths:
       - 'replication-and-comparison/python/**'
+      - 'assets/tool-core/mlva/pyodide-analysis.js'
       - '.github/workflows/replication-python-backend.yml'
 
 jobs:

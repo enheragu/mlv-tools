@@ -634,38 +634,23 @@ console.log('[comparison-app-core.js] Script loaded and running');
       return sorted.length % 2 === 0 ? (sorted[mid - 1] + sorted[mid]) / 2 : sorted[mid];
     }
 
-    function sampleSkewness(values, m, s) {
-      var n = values.length;
-      if (n < 3 || !Number.isFinite(s) || s <= 0) return 0;
-      var acc = 0;
-      for (var i = 0; i < n; i += 1) {
-        var z = (values[i] - m) / s;
-        acc += z * z * z;
-      }
-      return (n / ((n - 1) * (n - 2))) * acc;
-    }
-
-    function sampleKurtosisFisher(values, m, s) {
-      var n = values.length;
-      if (n < 4 || !Number.isFinite(s) || s <= 0) return 0;
-      var acc4 = 0;
-      for (var i = 0; i < n; i += 1) {
-        var z = (values[i] - m) / s;
-        acc4 += z * z * z * z;
-      }
-      var term1 = (n * (n + 1) * acc4) / ((n - 1) * (n - 2) * (n - 3));
-      var term2 = (3 * (n - 1) * (n - 1)) / ((n - 2) * (n - 3));
-      return term1 - term2;
-    }
-
+    // std: population standard deviation (ddof = 0), the one of the fitted normal of the histogram and of the
+    // simulations. sd: sample standard deviation (ddof = 1), the one the articles report and use for the fitted P90.
     function computeStats(dataByModel) {
       var out = {};
       Object.keys(dataByModel).forEach(function (model) {
         var vals = dataByModel[model] || [];
         var m = mean(vals);
+        var s = std(vals, m);
+        // Mean and ddof = 0 std of the logarithms, the maximum-likelihood lognormal fit (positive values only).
+        var logs = vals.length && vals.every(function (v) { return v > 0; }) ? vals.map(Math.log) : null;
+        var lm = logs ? mean(logs) : NaN;
         out[model] = {
           mean: m,
-          std: std(vals, m),
+          std: s,
+          logMean: lm,
+          logStd: logs ? std(logs, lm) : NaN,
+          sd: vals.length > 1 ? s * Math.sqrt(vals.length / (vals.length - 1)) : 0,
           n: vals.length,
           max: vals.length ? Math.max.apply(null, vals) : NaN,
           min: vals.length ? Math.min.apply(null, vals) : NaN,
@@ -737,7 +722,7 @@ console.log('[comparison-app-core.js] Script loaded and running');
       if (legendHelper && typeof legendHelper.getDataPalette === 'function') {
         return legendHelper.getDataPalette();
       }
-      return ['#58a6ff', '#d29922', '#3fb950', '#bc8cff', '#f85149', '#6e7681'];
+      return ['#0171ba', '#78b01c', '#f6ae2d', '#f23535', '#a66497', '#769393'];   // GUI palette order
     }
 
     function rebuildModelColorMap() {
@@ -849,11 +834,16 @@ console.log('[comparison-app-core.js] Script loaded and running');
       var sortableKeys = cfg.enabled ? cfg.sortableKeys : [];
 
       var lower = metricLowerIsBetter();
+      var lognormal = metricMcFamily() === 'lognormal';
       var rows = ordered.map(function (model) {
-        var st = state.statsByModel[model] || { max: NaN, min: NaN, n: 0, mean: NaN, std: NaN };
-        var p90 = Number.isFinite(st.mean) && Number.isFinite(st.std)
-          ? (st.mean + (lower ? -1 : 1) * NORMAL_Z_P90 * st.std)
-          : NaN;
+        var st = state.statsByModel[model] || { max: NaN, min: NaN, n: 0, mean: NaN, sd: NaN };
+        // Fitted percentile of the favorable tail (P90, or P10 when lower is better), as in the articles: from the
+        // normal with the sample standard deviation (ddof = 1, MNIST article), or from the lognormal fitted by
+        // maximum likelihood (CPC18 article, 20_stable_numbers.py p10).
+        var z = (lower ? -1 : 1) * NORMAL_Z_P90;
+        var p90 = lognormal
+          ? (Number.isFinite(st.logMean) && Number.isFinite(st.logStd) ? Math.exp(st.logMean + z * st.logStd) : NaN)
+          : (Number.isFinite(st.mean) && Number.isFinite(st.sd) ? st.mean + z * st.sd : NaN);
         return {
           model: model,
           label: state.modelDisplayByKey[model] || model,
@@ -861,7 +851,7 @@ console.log('[comparison-app-core.js] Script loaded and running');
           best: lower ? st.min : st.max,
           n: st.n || 0,
           mean: st.mean,
-          std: st.std,
+          std: st.sd,
           p90: p90,
         };
       });
@@ -905,7 +895,17 @@ console.log('[comparison-app-core.js] Script loaded and running');
         '</tr>';
       }).join('');
 
+      setText('model-summary-th-p90', fittedPercentileLabel(getCopy() || {}));
       updateModelSummarySortHeaders(sortableKeys);
+    }
+
+    function fittedPercentileLabel(copy) {
+      var family = metricMcFamily() === 'lognormal'
+        ? (copy.familyLognormal || 'Lognormal')
+        : (copy.familyNormal || 'Normal');
+      return String(copy.thFittedPct || '{family} P{pct}')
+        .replace('{family}', family)
+        .replace('{pct}', metricLowerIsBetter() ? '10' : '90');
     }
 
     function rankByStatsOrder(models) {
@@ -1029,19 +1029,24 @@ console.log('[comparison-app-core.js] Script loaded and running');
       // and any new preset (e.g. cpc18 -> caseContextCpc18) works without edits.
       var ctxKey = 'caseContext' + state.preset.charAt(0).toUpperCase() + state.preset.slice(1);
       html = copy[ctxKey] || '';
+      // A metric can add a note of its own (contextKey), such as the fragile configuration of CPC18.
+      var metricInfo = getPresetMetrics()[state.metric] || {};
+      if (metricInfo.contextKey && copy[metricInfo.contextKey]) {
+        html += (html ? '<br><br>' : '') + copy[metricInfo.contextKey];
+      }
 
       if (state.dataProfile && state.dataProfile.source === 'table') {
         var p = state.dataProfile;
-        var modeLabel = p.paired
-          ? (state.lang === 'es' ? 'modo emparejado' : 'paired mode')
-          : (state.lang === 'es' ? 'modo no emparejado' : 'unpaired mode');
+        var modeLabel = p.paired ? (copy.pairedMode || 'paired mode') : (copy.unpairedMode || 'unpaired mode');
         var groupLabel = p.groupingField
-          ? (state.lang === 'es' ? ('grupo: ' + p.groupingField) : ('group: ' + p.groupingField))
-          : (state.lang === 'es' ? 'sin agrupacion' : 'no grouping field');
-        var summaryLabel = state.lang === 'es'
-          ? ('Tabla cargada: ' + p.rowsTotal + ' filas, ' + p.modelsCount + ' condiciones, ' + modeLabel + ' (' + groupLabel + ').')
-          : ('Table loaded: ' + p.rowsTotal + ' rows, ' + p.modelsCount + ' conditions, ' + modeLabel + ' (' + groupLabel + ').');
-        html += '<br><span class="hint">' + summaryLabel + '</span>';
+          ? String(copy.groupingField || 'group: {field}').replace('{field}', p.groupingField)
+          : (copy.noGroupingField || 'no grouping field');
+        var summaryLabel = String(copy.tableLoaded || 'Table loaded: {rows} rows, {models} conditions, {mode} ({group}).')
+          .replace('{rows}', String(p.rowsTotal))
+          .replace('{models}', String(p.modelsCount))
+          .replace('{mode}', modeLabel)
+          .replace('{group}', groupLabel);
+        html += '<br><span class="hint">' + escapeHtml(summaryLabel) + '</span>';
       }
 
       setHtml('case-context-note', html);
@@ -1153,8 +1158,33 @@ console.log('[comparison-app-core.js] Script loaded and running');
         normalityRows: state.lastNormalityRows,
         formatMetric: formatMetric,
         medianFn: median,
-        skewnessFn: sampleSkewness,
-        kurtosisFn: sampleKurtosisFisher,
+      });
+      syncNormalityFamilyNote();
+    }
+
+    // The normality note ends with what the article of the case says about the family that Monte Carlo fits.
+    // Every family sentence of the copy (normalityNote<Family>) is rendered once per language, so that the
+    // inline citations are resolved, and only the one of the current metric is shown.
+    function metricMcFamily() {
+      var info = getPresetMetrics()[state.metric];
+      return String((info && info.mcFamily) || 'normal').toLowerCase();
+    }
+
+    function renderNormalityNote(copy) {
+      var familyHtml = Object.keys(copy || {}).filter(function (key) {
+        return /^normalityNote[A-Z]\w*$/.test(key);
+      }).map(function (key) {
+        var family = key.slice('normalityNote'.length).toLowerCase();
+        return ' <span data-mc-family="' + escapeHtml(family) + '">' + copy[key] + '</span>';
+      }).join('');
+      setHtml('normality-note', (copy.normalityNote || '') + familyHtml);
+      syncNormalityFamilyNote();
+    }
+
+    function syncNormalityFamilyNote() {
+      var family = metricMcFamily();
+      document.querySelectorAll('#normality-note [data-mc-family]').forEach(function (el) {
+        el.hidden = el.getAttribute('data-mc-family') !== family;
       });
     }
 
@@ -1236,18 +1266,26 @@ console.log('[comparison-app-core.js] Script loaded and running');
       }
 
       var metricLabel = getMetricLabel(state.metric, copy);
+      // The curve over the histogram is the family that Monte Carlo fits to the metric (a lognormal for CPC18).
+      var lognormalFit = metricMcFamily() === 'lognormal';
+      var histTitle = lognormalFit ? (copy.chartTitleLognormal || copy.chartTitle) : copy.chartTitle;
+      setText('chart-title', histTitle);
+      setText('chart-modal-title', histTitle);
       var nextChart = helper.createContinuousHistogramChart({
         canvas: canvas,
         series: series,
-        normalLabel: copy.normalLegendLabel || 'Fitted normal (dotted line)',
+        fit: metricMcFamily(),
+        normalLabel: lognormalFit
+          ? (copy.lognormalLegendLabel || 'Fitted lognormal (dotted line)')
+          : (copy.normalLegendLabel || 'Fitted normal (dotted line)'),
         xTitle: metricLabel,
         yTitle: 'count',
         // Clamp the X range to ±2.5σ — the point where the fitted normal has dropped
         // to ~4% of its peak (i.e. visually flat) — so the sparse outlier tail is
         // trimmed and the bulk stays readable. CPC18's BourginMLP is right-skewed
-        // (bulk ~1.0, rare cells up to ~4.7); ±2.5σ keeps its real spread (~p95 ≈ 2.1)
-        // while cutting the empty tail. No-op for tight datasets (their full extent
-        // already fits inside ±2.5σ).
+        // (stable data: median 1.00, maximum 1.58); ±2.5σ (0.70-1.31) keeps its real
+        // spread (P95 1.23) while cutting the sparse tail. No-op for tight datasets
+        // (their full extent already fits inside ±2.5σ).
         rangeMode: 'sigma',
         sigmaExtent: 2.5,
       });
@@ -1361,10 +1399,7 @@ console.log('[comparison-app-core.js] Script loaded and running');
       var modalTitle = document.getElementById('decision-tree-modal-title');
       var copy = getCopy() || {};
       function verboseFactor(value) {
-        var raw = String(value == null ? '' : value);
-        if (raw === 'learning_rate') return 'learning rate';
-        if (raw === 'batch_size') return 'batch size';
-        return raw.replace(/_/g, ' ');
+        return factorLabel(copy, value);
       }
       if (!overlay || !modalRoot || !treeRoot) return;
 
@@ -1544,14 +1579,24 @@ console.log('[comparison-app-core.js] Script loaded and running');
         selected.join('|'),
         String(mcTrials),
         String(bsTrials),
+        String(readShapiroTieDraws()),
       ].join('::');
+    }
+
+    // Draws of the Shapiro-Wilk p-value without ties. The MNIST article uses 20000 (Table A.3); 200 by default keeps
+    // the browser fast, with the second figure within about 0.01 of the article values.
+    function readShapiroTieDraws() {
+      var input = document.getElementById('shapiro-ties-input');
+      var draws = clampInt(input ? input.value : 200, 0, 20000, 200);
+      if (input) input.value = String(draws);
+      return draws;
     }
 
     function readTrialsConfig() {
       var mcTrialsInput = document.getElementById('mc-trials-input');
       var bsTrialsInput = document.getElementById('bs-trials-input');
-      var mcTrials = clampInt(mcTrialsInput ? mcTrialsInput.value : 20000, 200, 300000, 20000);
-      var bsTrials = clampInt(bsTrialsInput ? bsTrialsInput.value : 20000, 200, 300000, 20000);
+      var mcTrials = clampInt(mcTrialsInput ? mcTrialsInput.value : 40000, 200, 300000, 40000);
+      var bsTrials = clampInt(bsTrialsInput ? bsTrialsInput.value : 40000, 200, 300000, 40000);
       if (mcTrialsInput) mcTrialsInput.value = String(mcTrials);
       if (bsTrialsInput) bsTrialsInput.value = String(bsTrials);
       return { mcTrials: mcTrials, bsTrials: bsTrials };
@@ -1659,17 +1704,46 @@ console.log('[comparison-app-core.js] Script loaded and running');
         return;
       }
 
+      // p(!correct order) with each model summarized by the best of its N runs and by their mean, as in the
+      // tables of the MNIST article.
+      var mc = escapeHtml((copy && copy.thMonteCarlo) || 'Monte Carlo');
+      var bs = escapeHtml((copy && copy.thBootstrap) || 'Bootstrap');
+      var wrong = escapeHtml((copy && copy.thPWrongGroup) || 'p(!correct order)');
       thead.innerHTML = '<tr>' +
         '<th class="shared-th-ghost" colspan="1" aria-hidden="true"></th>' +
-        '<th id="th-p-wrong-group" class="shared-th-cap shared-th-cap--edge-right" colspan="2" scope="colgroup">' +
-          escapeHtml((copy && copy.thPWrongGroup) || 'p(!correct order)') +
+        '<th class="shared-th-cap shared-th-cap--edge-right" colspan="2" scope="colgroup" title="' + wrong + '">' +
+          escapeHtml((copy && copy.thBestOfN) || 'Best of N runs') +
+        '</th>' +
+        '<th class="shared-th-cap shared-th-cap--edge-right" colspan="2" scope="colgroup" title="' + wrong + '">' +
+          escapeHtml((copy && copy.thMeanOfN) || 'Mean of N runs') +
         '</th>' +
       '</tr>' +
       '<tr>' +
         '<th id="th-n" scope="col">' + escapeHtml((copy && copy.thSamples) || 'N samples/model') + '</th>' +
-        '<th id="th-mc" scope="col">' + escapeHtml((copy && copy.thMonteCarlo) || 'Monte Carlo') + '</th>' +
-        '<th id="th-bs" scope="col">' + escapeHtml((copy && copy.thBootstrap) || 'Bootstrap') + '</th>' +
+        '<th scope="col">' + mc + '</th>' +
+        '<th scope="col">' + bs + '</th>' +
+        '<th scope="col">' + mc + '</th>' +
+        '<th scope="col">' + bs + '</th>' +
       '</tr>';
+    }
+
+    // Order of the selected models from best to worst by a statistic of all their runs, the reference of the
+    // misranking table: the best run ('best') or the mean ('mean').
+    function referenceOrderText(models, statKey) {
+      var lower = metricLowerIsBetter();
+      var value = function (m) {
+        var st = state.statsByModel[m] || {};
+        if (statKey === 'mean') return st.mean;
+        return lower ? st.min : st.max;
+      };
+      return models.slice().sort(function (a, b) {
+        return lower ? value(a) - value(b) : value(b) - value(a);
+      }).map(function (m) { return state.modelDisplayByKey[m] || m; }).join(', ');
+    }
+
+    function factorLabel(copy, field) {
+      var core = window.StatMlvaComparisonI18nCore;
+      return core && core.factorLabel ? core.factorLabel(copy, field) : String(field == null ? '' : field).replace(/_/g, ' ');
     }
 
     function escapeHtml(value) {
@@ -1770,15 +1844,7 @@ console.log('[comparison-app-core.js] Script loaded and running');
       }
 
       function verboseFactorName(value) {
-        var raw = String(value == null ? '' : value);
-        if (raw === 'fusion') return 'fusion method';
-        if (raw === 'rgb_eq') return 'RGB equalization';
-        if (raw === 'th_eq') return 'thermal equalization';
-        if (raw === 'rgb_equalization') return 'RGB equalization';
-        if (raw === 'th_equalization') return 'thermal equalization';
-        if (raw === 'learning_rate') return 'learning rate';
-        if (raw === 'batch_size') return 'batch size';
-        return compactToken(raw);
+        return factorLabel(copy, value);
       }
 
       function getFactorUiState(factor) {
@@ -2057,8 +2123,11 @@ console.log('[comparison-app-core.js] Script loaded and running');
       }).join('');
 
       var bestHtml = '';
-      if (Array.isArray(expectedOrder) && expectedOrder.length) {
-        var globalBestModel = String(expectedOrder[expectedOrder.length - 1] || '');
+      // The global best is the one of the simulation (the condition with the best mean, as the green path), not the
+      // last of the reference order, which ranks by the best single run.
+      var simGlobalBest = decisionRows[0] && decisionRows[0].global_best_model;
+      if (simGlobalBest || (Array.isArray(expectedOrder) && expectedOrder.length)) {
+        var globalBestModel = String(simGlobalBest || expectedOrder[expectedOrder.length - 1] || '');
         var globalBestLabel = state.modelDisplayByKey[globalBestModel] || deriveModelDisplayName(globalBestModel, null) || globalBestModel;
         bestHtml = '<div class="decision-best-chip">' +
           (copy.globalBestConditionLabel || 'Global best condition') + ': <strong>' + escapeHtml(globalBestLabel) + '</strong>' +
@@ -2134,6 +2203,9 @@ console.log('[comparison-app-core.js] Script loaded and running');
           nSamplesMin: 1,
           nSamplesMax: 5,
           analysisMode: resultsMode,
+          mcFamily: metricMcFamily(),
+          shapiroTieDraws: readShapiroTieDraws(),
+          lowerIsBetter: metricLowerIsBetter(),
           pairingMode: state.dataProfile && state.dataProfile.paired ? 'paired' : 'unpaired',
           groupingField: state.dataProfile && state.dataProfile.groupingField ? state.dataProfile.groupingField : '',
           conditionMeta: state.conditionMeta,
@@ -2199,6 +2271,8 @@ console.log('[comparison-app-core.js] Script loaded and running');
         var tpl = copy.resultsSummary || 'Selected conditions: {count}. Trials: Monte Carlo={mcTrials}, Bootstrap={bsTrials}.';
         output.innerHTML = tpl
           .replace('{count}', String(selected.length))
+          .replace('{order}', escapeHtml(referenceOrderText(selected, 'best')))
+          .replace('{orderMean}', escapeHtml(referenceOrderText(selected, 'mean')))
           .replace('{mcTrials}', String(mcTrials))
           .replace('{bsTrials}', String(bsTrials))
           + (copy.simVariesNote ? '<br><span class="hint">' + copy.simVariesNote + '</span>' : '');
@@ -2254,6 +2328,8 @@ console.log('[comparison-app-core.js] Script loaded and running');
               '<td class="shared-cell-num">' + row.n_samples + '</td>' +
               '<td class="shared-cell-num">' + formatPct(row.montecarlo_p_switched) + '</td>' +
               '<td class="shared-cell-num">' + formatPct(row.bootstrap_p_switched) + '</td>' +
+              '<td class="shared-cell-num">' + formatPct(row.montecarlo_p_switched_mean) + '</td>' +
+              '<td class="shared-cell-num">' + formatPct(row.bootstrap_p_switched_mean) + '</td>' +
             '</tr>';
           }).join('');
           cacheCurrentSimulationResult(mcTrials, bsTrials);
@@ -2290,6 +2366,7 @@ console.log('[comparison-app-core.js] Script loaded and running');
           state.selected.clear();
           modelOrder().forEach(function (m) { state.selected.add(m); });
           renderModelList();
+          renderModelSummaryTable();
           renderChart();
           renderNormalityTable();
           markResultsStale();
@@ -2300,6 +2377,7 @@ console.log('[comparison-app-core.js] Script loaded and running');
         btnClear.addEventListener('click', function () {
           state.selected.clear();
           renderModelList();
+          renderModelSummaryTable();
           renderChart();
           renderNormalityTable();
           markResultsStale();
@@ -2397,19 +2475,33 @@ console.log('[comparison-app-core.js] Script loaded and running');
       setText('th-shapiro-group', copy.thShapiroGroup);
       setText('th-shapiro-w', copy.thShapiroW);
       setText('th-shapiro-p', copy.thShapiroP);
+      setText('shapiro-ties-label', copy.shapiroTiesLabel);
       setText('model-summary-title', copy.modelSummaryTitle || 'Model Summary');
       setText('model-summary-th-model', copy.thModel || 'Model');
       setText('model-summary-th-best', copy.thBestValue || 'Best value');
       setText('model-summary-th-n', copy.thModelN || 'N');
       setText('model-summary-th-mean', copy.thMean2 || 'Mean');
       setText('model-summary-th-std', copy.thStdDev || 'Std. dev.');
-      setText('model-summary-th-p90', copy.thNormP90 || 'Normal P90');
+      setText('model-summary-th-p90', fittedPercentileLabel(copy));
       setText('results-method-note', copy.resultsMethodNote);
-      setHtml('normality-note', copy.normalityNote);
+      renderNormalityNote(copy);
       setText('footer-report-problem', copy.reportProblem);
+      // Static texts of a tool page tagged with a copy key (the data-i18n convention of the theme widgets):
+      // data-i18n sets the text, data-i18n-aria the aria-label. Keys missing from the copy are left as written.
+      document.querySelectorAll('[data-i18n]').forEach(function (el) {
+        var value = copy[el.getAttribute('data-i18n')];
+        if (value != null) el.textContent = value;
+      });
+      document.querySelectorAll('[data-i18n-aria]').forEach(function (el) {
+        var value = copy[el.getAttribute('data-i18n-aria')];
+        if (value != null) el.setAttribute('aria-label', value);
+      });
+      document.querySelectorAll('[data-i18n-title]').forEach(function (el) {
+        var value = copy[el.getAttribute('data-i18n-title')];
+        if (value != null) el.setAttribute('title', value);
+      });
 
-      if (resultsMode === 'ablation') setResultsTableMode('ablation', copy);
-      else if (resultsMode === 'switched') setResultsTableMode('switched', copy);
+      setResultsTableMode(resultsMode === 'ablation' ? 'ablation' : 'switched', copy);
 
       if (window.SharedUiCore && window.SharedUiCore.setLangSwitcherState) {
         window.SharedUiCore.setLangSwitcherState(state.lang, '#lang-switcher');

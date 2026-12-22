@@ -23,6 +23,12 @@
       "href": "/mlv-tools/standardizing-comparisons/",
       "imageDark": "/mlv-tools/standardizing-comparisons/assets/og-image.svg",
       "imageLight": "/mlv-tools/standardizing-comparisons/assets/og-image-light.svg"
+    },
+    {
+      "key": "crossMachine",
+      "href": "/mlv-tools/cross-machine/",
+      "imageDark": "/mlv-tools/cross-machine/assets/og-image.svg",
+      "imageLight": "/mlv-tools/cross-machine/assets/og-image-light.svg"
     }
   ]
 }

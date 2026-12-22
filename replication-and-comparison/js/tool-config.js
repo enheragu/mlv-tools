@@ -20,8 +20,14 @@
         metrics: {
           // CPC18 mean prediction error (MSE x100). Lower is better, so the
           // shared core flags it lowerIsBetter (best run = min, misranking
-          // computed in the negated space; display stays positive).
-          mse: { file: '../raw_data/cpc18_mse_data_raw.yaml', scale: 'percent', lowerIsBetter: true }
+          // computed in the negated space; display stays positive). Monte Carlo
+          // draws from a lognormal, the family of the CPC18 article.
+          mse: { file: '../raw_data/cpc18_mse_data_raw.yaml', scale: 'percent', lowerIsBetter: true, mcFamily: 'lognormal' },
+          // Fragile configuration of the CPC18 article (Section 3.6, the original protocol, kept as a contrast)
+          mseFragile: {
+            file: '../raw_data/cpc18_mse_data_raw_fragile.yaml', scale: 'percent', lowerIsBetter: true, mcFamily: 'lognormal',
+            contextKey: 'caseContextCpc18Fragile'
+          }
         }
       },
       // Second CPC18 case: TWO variance sources (init x order, 35x35 factorial).
@@ -32,7 +38,13 @@
       cpc18decomp: {
         decomposition: '../raw_data/cpc18_variance_decomposition.json',
         metrics: {
-          mse: { file: '../raw_data/cpc18_decomp_mse_data_raw.yaml', scale: 'percent', lowerIsBetter: true }
+          mse: { file: '../raw_data/cpc18_decomp_mse_data_raw.yaml', scale: 'percent', lowerIsBetter: true, mcFamily: 'lognormal' },
+          // A metric can carry its own decomposition, which replaces the one of the preset.
+          mseFragile: {
+            file: '../raw_data/cpc18_decomp_mse_data_raw_fragile.yaml', scale: 'percent', lowerIsBetter: true, mcFamily: 'lognormal',
+            decomposition: '../raw_data/cpc18_variance_decomposition_fragile.json',
+            contextKey: 'caseContextCpc18Fragile'
+          }
         }
       }
     },
@@ -48,10 +60,12 @@
         recall: 'yaml'
       },
       cpc18: {
-        mse: 'yaml'
+        mse: 'yaml',
+        mseFragile: 'yaml'
       },
       cpc18decomp: {
-        mse: 'yaml'
+        mse: 'yaml',
+        mseFragile: 'yaml'
       }
     },
 
@@ -66,10 +80,12 @@
         recall: 3
       },
       cpc18: {
-        mse: 4
+        mse: 4,
+        mseFragile: 4
       },
       cpc18decomp: {
-        mse: 4
+        mse: 4,
+        mseFragile: 4
       }
     },
 

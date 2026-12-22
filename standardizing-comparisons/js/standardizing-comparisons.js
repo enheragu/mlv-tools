@@ -28,6 +28,12 @@ document.addEventListener('DOMContentLoaded', function () {
   const maxValM      = document.getElementById('val-percentile-max-modal');
   const rangeTrackM  = document.getElementById('percentile-range-track-modal');
 
+  // One string of the current copy, with the English text as fallback
+  function tr(key, fallback) {
+    const v = getI18n()[key];
+    return v != null ? v : fallback;
+  }
+
   // i18n
   function getI18n() {
     return (window.StandardizingComparisonsI18n && typeof window.StandardizingComparisonsI18n.getCopy === 'function')
@@ -38,15 +44,50 @@ document.addEventListener('DOMContentLoaded', function () {
   // Snapshot populated by the 'standardizing-comparisons:data-update' event
   let currentSnapshot = null;
 
+  // Direction and Monte Carlo family of the metric of a snapshot, from the tool configuration.
+  function metricInfoOf(snapshot) {
+    const cfg = window.StandardizingComparisonsToolConfig || {};
+    const preset = ((cfg.presets || {})[snapshot && snapshot.preset]) || {};
+    const info = ((preset.metrics || {})[snapshot && snapshot.metric]) || {};
+    return { negated: !!info.lowerIsBetter, family: String(info.mcFamily || 'normal').toLowerCase() };
+  }
+
+  // The curves work in higher-is-better space, where the favorable tail is the upper one. A lower-is-better metric
+  // (the CPC18 error) is negated, so its P90 is the P10 of the error and a run "above" it has a lower error, the
+  // target of the CPC18 article.
+  function orientedValues(values, info) {
+    const data = (values || []).filter(v => Number.isFinite(v));
+    return info && info.negated ? data.map(v => -v) : data;
+  }
+
+  // Monte Carlo draw of one run, in the oriented space, from the family of the metric fitted to the runs: the normal
+  // with the given ddof (as in mnist-learning-playground sampling_param_compute.py), or the lognormal fitted by
+  // maximum likelihood to the positive errors (mean and ddof = 0 std of their logarithms, as the CPC18 article does).
+  function makeMcSampler(data, info, ddof) {
+    const n = data.length;
+    if (info && info.family === 'lognormal') {
+      const sign = info.negated ? -1 : 1;
+      const logs = data.map(v => Math.log(sign * v));
+      const lm = logs.reduce((a, b) => a + b, 0) / n;
+      const ls = Math.sqrt(logs.reduce((a, b) => a + Math.pow(b - lm, 2), 0) / n);
+      return { ok: ls > 1e-12, draw: () => sign * Math.exp(normalSample(lm, ls)) };
+    }
+    const mean = data.reduce((a, b) => a + b, 0) / n;
+    const std = Math.sqrt(data.reduce((a, b) => a + Math.pow(b - mean, 2), 0) / Math.max(1, n - (ddof || 0)));
+    return { ok: std > 1e-9, draw: () => normalSample(mean, std) };
+  }
+
   // Get selected model data from the last snapshot received via onRenderChart callback
   function getSelectedModelData() {
     if (!currentSnapshot) return [];
     const { selected, dataByModel, displayByModel, colorByModel } = currentSnapshot;
+    const info = metricInfoOf(currentSnapshot);
     return (selected || []).map(model => ({
       key: model,
       label: (displayByModel || {})[model] || model,
       color: (colorByModel || {})[model] || '#58a6ff',
-      values: Array.isArray((dataByModel || {})[model]) ? dataByModel[model].slice().sort((a, b) => a - b) : []
+      info: info,
+      values: orientedValues((dataByModel || {})[model], info).sort((a, b) => a - b)
     }));
   }
 
@@ -57,19 +98,33 @@ document.addEventListener('DOMContentLoaded', function () {
     return arr.map((v, i) => (i > last ? null : v));
   }
 
-  // Compute survival function (empirical P(X > x_p) [%]) using fitted normal thresholds
-  function computeSurvivalFittedNormal(values) {
+  // Compute survival function (empirical P(X > x_p) [%], oriented values) using the thresholds of the fitted family:
+  // the normal with the ddof = 0 std (as in mnist-learning-playground plot_distribution.py), or the lognormal fitted
+  // by maximum likelihood to the positive errors.
+  function computeSurvivalFittedNormal(values, info) {
     if (!values.length) return Array(101).fill(null);
     const n = values.length;
     const percentiles = Array.from({length: 101}, (_, i) => i); // 0..100
     const data = values.filter(v => Number.isFinite(v));
     if (!data.length) return Array(101).fill(null);
-    const mean = data.reduce((a, b) => a + b, 0) / data.length;
-    const std = Math.sqrt(data.reduce((a, b) => a + Math.pow(b - mean, 2), 0) / data.length);
-    if (std < 1e-9) return Array(101).fill(null);
-    // For each percentile, compute the normal threshold and empirical rate
+    let quantile;
+    if (info && info.family === 'lognormal') {
+      // P-th percentile of the oriented values = (100 - P)-th percentile of the error, negated
+      const sign = info.negated ? -1 : 1;
+      const logs = data.map(v => Math.log(sign * v));
+      const lm = logs.reduce((a, b) => a + b, 0) / logs.length;
+      const ls = Math.sqrt(logs.reduce((a, b) => a + Math.pow(b - lm, 2), 0) / logs.length);
+      if (ls < 1e-12) return Array(101).fill(null);
+      quantile = p => sign * Math.exp(normalPpf(sign > 0 ? p : 1 - p, lm, ls));
+    } else {
+      const mean = data.reduce((a, b) => a + b, 0) / data.length;
+      const std = Math.sqrt(data.reduce((a, b) => a + Math.pow(b - mean, 2), 0) / data.length);
+      if (std < 1e-9) return Array(101).fill(null);
+      quantile = p => normalPpf(p, mean, std);
+    }
+    // For each percentile, compute the fitted threshold and empirical rate
     const raw = percentiles.map(p => {
-      const threshold = normalPpf(p / 100, mean, std);
+      const threshold = quantile(p / 100);
       const survivors = data.filter(v => v > threshold).length;
       return (survivors / n) * 100;
     });
@@ -212,7 +267,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
     // Validación de datos
     if (!modelData.length || modelData.every(m => !m.values.length)) {
-      if (!assignToModal) setStatus('No hay datos seleccionados para graficar.', 'error');
+      if (!assignToModal) setStatus(tr('noDataSelected', 'No data selected to plot.'), 'error');
       return;
     }
 
@@ -220,7 +275,7 @@ document.addEventListener('DOMContentLoaded', function () {
     const theoretical = labels.map(p => 100 - p);
     let datasets = [
       {
-        label: 'Theoretical normal: 100 − P %',
+        label: tr('fittedReferenceLine', 'Fitted distribution: 100 \u2212 P %'),
         data: theoretical,
         borderColor: (window.SharedChartLegend && window.SharedChartLegend.getChartTheme)
           ? window.SharedChartLegend.getChartTheme().text
@@ -239,7 +294,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
     // Survival curves computed in JS (fitted normal thresholds, empirical rate)
     datasets = datasets.concat(modelData.map(m => {
-      const allData = computeSurvivalFittedNormal(m.values);
+      const allData = computeSurvivalFittedNormal(m.values, m.info);
       return {
         label: m.label,
         data: allData.slice(start, end + 1),
@@ -254,7 +309,7 @@ document.addEventListener('DOMContentLoaded', function () {
     // Si todos los datasets (excepto theoretical) están vacíos, mostrar advertencia
     const hasData = datasets.slice(1).some(ds => Array.isArray(ds.data) && ds.data.some(v => v !== null && !isNaN(v)));
     if (!hasData) {
-      if (!assignToModal) setStatus('No hay datos válidos en el rango seleccionado.', 'error');
+      if (!assignToModal) setStatus(tr('noValidData', 'No valid data in the selected range.'), 'error');
       console.warn('[SurvivalPlot] Todos los datasets están vacíos o nulos.', datasets);
       return;
     }
@@ -436,7 +491,17 @@ document.addEventListener('DOMContentLoaded', function () {
   // ══════════════════════════════════════════════════════
 
   const SAMPLE_SIZES = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15];
-  const SAMPLING_ITERATIONS = 4000; // matches Python default
+  const MAX_SAMPLE_SIZE = SAMPLE_SIZES[SAMPLE_SIZES.length - 1];
+
+  // Number of Monte Carlo simulations and Bootstrap resamples set in the simulation setup (the articles use 4e4).
+  function readTrialCounts() {
+    const read = (id) => {
+      const el = document.getElementById(id);
+      const v = el ? parseInt(el.value, 10) : NaN;
+      return Number.isFinite(v) ? Math.max(200, Math.min(300000, v)) : 40000;
+    };
+    return { montecarlo: read('mc-trials-input'), bootstrap: read('bs-trials-input') };
+  }
 
   // Box-Muller normal sample
   function normalSample(mean, std) {
@@ -452,35 +517,58 @@ document.addEventListener('DOMContentLoaded', function () {
     return sortedData[lo] + (sortedData[hi] - sortedData[lo]) * (idx - lo);
   }
 
-  // P(at least 1 of N > threshold_p) for all sample sizes
-  // Returns array of length SAMPLE_SIZES.length, values in [0,1]
-  function computeExceedanceCurve(data, percentile, method) {
-    const n = data.length;
-    if (!n) return SAMPLE_SIZES.map(() => null);
+  // Number of values of an ascending array strictly greater than x.
+  function countAbove(sorted, x) {
+    let lo = 0, hi = sorted.length;
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      if (sorted[mid] > x) hi = mid; else lo = mid + 1;
+    }
+    return sorted.length - lo;
+  }
 
+  // P(at least 1 of N > empirical P_x) for every sample size and every percentile of the range, in [0, 1], on oriented
+  // values. As in mnist-learning-playground sampling_param_compute.py, the threshold is the empirical percentile, the
+  // comparison is strict, Bootstrap resamples the runs and Monte Carlo draws from the normal fitted with the ddof = 0
+  // standard deviation (or from the lognormal of the metric, see makeMcSampler). Each simulation draws N_max runs once and is reused for every N and every percentile (at
+  // least one of the first N runs exceeds a threshold when their maximum does), so the estimate of each point is the
+  // same as with separate draws, the curves are smoother, and the article budget of 4e4 simulations stays fast.
+  // Returns { [percentile]: Array(SAMPLE_SIZES.length) }.
+  function computeExceedanceCurves(data, percentiles, method, iterations, info) {
+    const n = data.length;
+    const out = {};
+    if (!n) {
+      percentiles.forEach(p => { out[p] = SAMPLE_SIZES.map(() => null); });
+      return out;
+    }
     if (method === 'analytical') {
-      const pSingle = 1 - percentile / 100;
-      return SAMPLE_SIZES.map(s => 1 - Math.pow(1 - pSingle, s));
+      percentiles.forEach(p => { out[p] = SAMPLE_SIZES.map(s => 1 - Math.pow(p / 100, s)); });
+      return out;
     }
 
     const sorted = data.slice().sort((a, b) => a - b);
-    const threshold = empiricalPercentile(sorted, percentile);
-    const mean = data.reduce((a, b) => a + b, 0) / n;
-    const std = Math.sqrt(data.reduce((a, b) => a + Math.pow(b - mean, 2), 0) / n);
-    if (std < 1e-9) return SAMPLE_SIZES.map(() => null);
+    const mc = makeMcSampler(data, info, 0);
+    if (!mc.ok) {
+      percentiles.forEach(p => { out[p] = SAMPLE_SIZES.map(() => null); });
+      return out;
+    }
 
-    return SAMPLE_SIZES.map(s => {
-      let successes = 0;
-      for (let i = 0; i < SAMPLING_ITERATIONS; i++) {
-        for (let j = 0; j < s; j++) {
-          const val = method === 'bootstrap'
-            ? data[Math.floor(Math.random() * n)]
-            : normalSample(mean, std);
-          if (val > threshold) { successes++; break; }
-        }
+    // runningMax[s - 1][i]: maximum of the first s draws of simulation i.
+    const runningMax = SAMPLE_SIZES.map(() => new Float64Array(iterations));
+    for (let i = 0; i < iterations; i++) {
+      let max = -Infinity;
+      for (let s = 0; s < MAX_SAMPLE_SIZE; s++) {
+        const val = method === 'bootstrap' ? data[Math.floor(Math.random() * n)] : mc.draw();
+        if (val > max) max = val;
+        runningMax[s][i] = max;
       }
-      return successes / SAMPLING_ITERATIONS;
+    }
+    runningMax.forEach(col => col.sort());
+    percentiles.forEach(p => {
+      const threshold = empiricalPercentile(sorted, p);
+      out[p] = SAMPLE_SIZES.map(s => countAbove(runningMax[s - 1], threshold) / iterations);
     });
+    return out;
   }
 
   // Cache: resultsCache[method][percentile][modelKey] = Float32Array(SAMPLE_SIZES.length)
@@ -520,7 +608,7 @@ document.addEventListener('DOMContentLoaded', function () {
     for (let p = pMin; p <= pMax; p++) percentiles.push(p);
     if (!percentiles.length) return;
 
-    setStatus('Computing sampling curves…', '');
+    setStatus(tr('statusComputing', 'Computing sampling curves\u2026'), '');
 
     // Ensure results section is visible
     const resultsSection = document.getElementById('results-section');
@@ -529,19 +617,18 @@ document.addEventListener('DOMContentLoaded', function () {
     if (resultsBlock)   resultsBlock.classList.remove('hidden');
 
     resultsCache = { bootstrap: {}, montecarlo: {} };
+    percentiles.forEach(p => { resultsCache.bootstrap[p] = {}; resultsCache.montecarlo[p] = {}; });
+    const trials = readTrialCounts();
+    const info = metricInfoOf(snapshot);
 
-    // Compute — yield to browser every few percentiles
-    for (let pi = 0; pi < percentiles.length; pi++) {
-      const p = percentiles[pi];
-      resultsCache.bootstrap[p]  = {};
-      resultsCache.montecarlo[p] = {};
-      for (const model of models) {
-        const data = dataByModel[model].filter(v => Number.isFinite(v));
-        resultsCache.bootstrap[p][model]  = computeExceedanceCurve(data, p, 'bootstrap');
-        resultsCache.montecarlo[p][model] = computeExceedanceCurve(data, p, 'montecarlo');
-      }
-      // Yield every 4 percentiles so the browser doesn't freeze
-      if (pi % 4 === 3) await new Promise(r => setTimeout(r, 0));
+    // Compute, yielding to the browser after each model so the page does not freeze
+    for (const model of models) {
+      const data = orientedValues(dataByModel[model], info);
+      ['bootstrap', 'montecarlo'].forEach(method => {
+        const curves = computeExceedanceCurves(data, percentiles, method, trials[method], info);
+        percentiles.forEach(p => { resultsCache[method][p][model] = curves[p]; });
+      });
+      await new Promise(r => setTimeout(r, 0));
     }
 
     // Update slider range to match computed percentiles
@@ -565,7 +652,7 @@ document.addEventListener('DOMContentLoaded', function () {
       if (el) el.classList.remove('hidden');
     });
 
-    setStatus('Computation complete.', 'ok');
+    setStatus(tr('statusDone', 'Computation complete.'), 'ok');
   }
 
   // ── Render section 1: per-model + average for selected percentile P ──
@@ -611,7 +698,7 @@ document.addEventListener('DOMContentLoaded', function () {
       return vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length : null;
     });
     datasets.push({
-      label: 'Average',
+      label: tr('average', 'Average'),
       data: avgCurve.map(v => v !== null ? +(v * 100).toFixed(2) : null),
       borderColor: avgLineColor(), backgroundColor: legendBg(avgLineColor()),
       borderWidth: 2.5, fill: false, tension: 0.2, pointRadius: 0, order: 0
@@ -624,8 +711,8 @@ document.addEventListener('DOMContentLoaded', function () {
     const options = cL ? cL.buildChartOptions({
       responsive: true, maintainAspectRatio: false,
       scales: {
-        x: cL.buildLinearScale('Sample size (N)', 1, 15),
-        y: cL.buildLinearScale('P(≥1 > threshold) [%]', 0, yMax),
+        x: cL.buildLinearScale(tr('axisSampleSize', 'Sample size (N)'), 1, 15),
+        y: cL.buildLinearScale(tr('axisExceedance', 'P(\u22651 > threshold) [%]'), 0, yMax),
       },
       plugins: {
         legend: cL.createLegendOptions({ position: 'top' }),
@@ -634,8 +721,8 @@ document.addEventListener('DOMContentLoaded', function () {
     }) : {
       responsive: true, maintainAspectRatio: false,
       scales: {
-        x: { title: { display: true, text: 'Sample size (N)' }, min: 1, max: 15 },
-        y: { title: { display: true, text: 'P(≥1 > threshold) [%]' }, min: 0, max: yMax },
+        x: { title: { display: true, text: tr('axisSampleSize', 'Sample size (N)') }, min: 1, max: 15 },
+        y: { title: { display: true, text: tr('axisExceedance', 'P(\u22651 > threshold) [%]') }, min: 0, max: yMax },
       },
     };
 
@@ -681,8 +768,8 @@ document.addEventListener('DOMContentLoaded', function () {
     const options = cL ? cL.buildChartOptions({
       responsive: true, maintainAspectRatio: false,
       scales: {
-        x: cL.buildLinearScale('Sample size (N)', 1, 15),
-        y: cL.buildLinearScale('Avg P(≥1 > threshold) [%]', 0, 100),
+        x: cL.buildLinearScale(tr('axisSampleSize', 'Sample size (N)'), 1, 15),
+        y: cL.buildLinearScale(tr('axisAvgExceedance', 'Avg P(\u22651 > threshold) [%]'), 0, 100),
       },
       plugins: {
         legend: cL.createLegendOptions({ position: 'top' }),
@@ -691,8 +778,8 @@ document.addEventListener('DOMContentLoaded', function () {
     }) : {
       responsive: true, maintainAspectRatio: false,
       scales: {
-        x: { title: { display: true, text: 'Sample size (N)' }, min: 1, max: 15 },
-        y: { title: { display: true, text: 'Avg P(≥1 > threshold) [%]' }, min: 0, max: 100 },
+        x: { title: { display: true, text: tr('axisSampleSize', 'Sample size (N)') }, min: 1, max: 15 },
+        y: { title: { display: true, text: tr('axisAvgExceedance', 'Avg P(\u22651 > threshold) [%]') }, min: 0, max: 100 },
       },
     };
 
@@ -767,7 +854,7 @@ document.addEventListener('DOMContentLoaded', function () {
     var opts = cL ? cL.buildChartOptions({
       responsive: true, maintainAspectRatio: false,
       scales: {
-        x: cL.buildLinearScale('Sample size (N)', 1, 15),
+        x: cL.buildLinearScale(tr('axisSampleSize', 'Sample size (N)'), 1, 15),
         y: cL.buildLinearScale(yLabel, yMin, yMax),
       },
       plugins: {
@@ -790,15 +877,16 @@ document.addEventListener('DOMContentLoaded', function () {
 
   // Wire expand buttons
   var expandMap = {
-    'btn-expand-sampling-bs':     { key: 'bs',    title: 'Bootstrap — P(≥1 above threshold)' },
-    'btn-expand-sampling-mc':     { key: 'mc',    title: 'Monte Carlo — P(≥1 above threshold)' },
-    'btn-expand-sampling-avg-bs': { key: 'avgBs', title: 'Bootstrap — Model-average exceedance' },
-    'btn-expand-sampling-avg-mc': { key: 'avgMc', title: 'Monte Carlo — Model-average exceedance' },
+    'btn-expand-sampling-bs':     { key: 'bs',    method: 'Bootstrap',   titleKey: 'modalExceedance', title: 'P(\u22651 above threshold)' },
+    'btn-expand-sampling-mc':     { key: 'mc',    method: 'Monte Carlo', titleKey: 'modalExceedance', title: 'P(\u22651 above threshold)' },
+    'btn-expand-sampling-avg-bs': { key: 'avgBs', method: 'Bootstrap',   titleKey: 'modalAvgExceedance', title: 'Model-average exceedance' },
+    'btn-expand-sampling-avg-mc': { key: 'avgMc', method: 'Monte Carlo', titleKey: 'modalAvgExceedance', title: 'Model-average exceedance' },
   };
   Object.keys(expandMap).forEach(function (btnId) {
     var btn = document.getElementById(btnId);
     if (btn) btn.addEventListener('click', function () {
-      openSamplingModal(expandMap[btnId].key, expandMap[btnId].title);
+      var e = expandMap[btnId];
+      openSamplingModal(e.key, e.method + ' \u2014 ' + tr(e.titleKey, e.title));
     });
   });
 
@@ -922,59 +1010,53 @@ document.addEventListener('DOMContentLoaded', function () {
   }
 
   // ── Gaussian random (Box-Muller) ──
-  function randNormal(mean, std) {
-    var u1 = Math.random(), u2 = Math.random();
-    return mean + std * Math.sqrt(-2 * Math.log(u1)) * Math.cos(2 * Math.PI * u2);
-  }
-
-  // ── Compute sampling-error curve for one model ──
+  // ── Standard error curves for one model ──
   // method: 'analytical' | 'bootstrap' | 'montecarlo'
-  // parameter: 'mean' | 'std'
-  // Returns array of SE values, one per SAMPLE_SIZES entry
-  function computeSamplingErrorCurve(data, method, parameter, nIterations) {
+  // Returns { mean: [...], std: [...] }, one standard error per SAMPLE_SIZES entry, for the mean and the standard
+  // deviation of N runs. As in mnist-learning-playground sampling_param_compute.py: analytical sigma/sqrt(N) and
+  // sigma/sqrt(2(N-1)), Monte Carlo from the normal fitted with the ddof = 1 standard deviation (or from the lognormal of
+  // the metric, see makeMcSampler), and the standard error
+  // as the ddof = 1 standard deviation of the estimates. Each simulation draws N_max runs once and its first N runs
+  // give the estimate for every N, so both statistics and all sizes come from the same draws.
+  function computeSamplingErrorCurves(data, method, nIterations, info) {
     var n = data.length;
     var gMean = data.reduce(function (a, b) { return a + b; }, 0) / n;
     var gStd = Math.sqrt(data.reduce(function (a, b) { return a + Math.pow(b - gMean, 2); }, 0) / (n - 1));
 
     if (method === 'analytical') {
-      return SAMPLE_SIZES.map(function (ns) {
-        if (parameter === 'mean') return gStd / Math.sqrt(ns);
-        // SE of std: σ / √(2(N-1))
-        return ns < 2 ? NaN : gStd / Math.sqrt(2 * (ns - 1));
-      });
+      return {
+        mean: SAMPLE_SIZES.map(function (ns) { return gStd / Math.sqrt(ns); }),
+        std: SAMPLE_SIZES.map(function (ns) { return ns < 2 ? NaN : gStd / Math.sqrt(2 * (ns - 1)); }),
+      };
     }
 
-    // Bootstrap or MonteCarlo
-    return SAMPLE_SIZES.map(function (ns) {
-      if (ns < 2 && parameter === 'std') return NaN;
-      var estimates = new Float64Array(nIterations);
-      for (var it = 0; it < nIterations; it++) {
-        var sum = 0;
-        var vals = new Float64Array(ns);
-        for (var s = 0; s < ns; s++) {
-          var v = method === 'bootstrap'
-            ? data[Math.floor(Math.random() * n)]
-            : randNormal(gMean, gStd);
-          vals[s] = v;
-          sum += v;
-        }
-        if (parameter === 'mean') {
-          estimates[it] = sum / ns;
-        } else {
-          var sampleMean = sum / ns;
-          var ssq = 0;
-          for (var s2 = 0; s2 < ns; s2++) ssq += Math.pow(vals[s2] - sampleMean, 2);
-          estimates[it] = Math.sqrt(ssq / (ns - 1));
-        }
+    // Running sums of the draws centered on the mean of the runs (the standard deviation does not change, and the
+    // sums of squares keep their precision): estimates of the mean and the sd of the first N draws, per simulation.
+    var mc = method === 'montecarlo' ? makeMcSampler(data, info, 1) : null;
+    var meanEst = SAMPLE_SIZES.map(function () { return new Float64Array(nIterations); });
+    var sdEst = SAMPLE_SIZES.map(function () { return new Float64Array(nIterations); });
+    for (var it = 0; it < nIterations; it++) {
+      var sum = 0, sumSq = 0;
+      for (var s = 1; s <= MAX_SAMPLE_SIZE; s++) {
+        var v = (method === 'bootstrap' ? data[Math.floor(Math.random() * n)] : mc.draw()) - gMean;
+        sum += v;
+        sumSq += v * v;
+        meanEst[s - 1][it] = gMean + sum / s;
+        sdEst[s - 1][it] = s < 2 ? NaN : Math.sqrt(Math.max(0, (sumSq - sum * sum / s) / (s - 1)));
       }
-      // SE = std of estimates
-      var eMean = 0;
-      for (var i = 0; i < nIterations; i++) eMean += estimates[i];
-      eMean /= nIterations;
-      var eVar = 0;
-      for (var i2 = 0; i2 < nIterations; i2++) eVar += Math.pow(estimates[i2] - eMean, 2);
-      return Math.sqrt(eVar / (nIterations - 1));
-    });
+    }
+    function sdOf(estimates) {
+      var m = 0;
+      for (var i = 0; i < nIterations; i++) m += estimates[i];
+      m /= nIterations;
+      var acc = 0;
+      for (var j = 0; j < nIterations; j++) acc += Math.pow(estimates[j] - m, 2);
+      return Math.sqrt(acc / (nIterations - 1));
+    }
+    return {
+      mean: SAMPLE_SIZES.map(function (ns, i) { return sdOf(meanEst[i]); }),
+      std: SAMPLE_SIZES.map(function (ns, i) { return ns < 2 ? NaN : sdOf(sdEst[i]); }),
+    };
   }
 
   // Method definitions
@@ -1010,27 +1092,32 @@ document.addEventListener('DOMContentLoaded', function () {
       });
     }
 
-    // Read trial counts from UI
-    var mcInput = document.getElementById('mc-trials-input');
-    var bsInput = document.getElementById('bs-trials-input');
-    var mcTrials = mcInput ? Math.max(200, Math.min(300000, parseInt(mcInput.value, 10) || 3000)) : 3000;
-    var bsTrials = bsInput ? Math.max(200, Math.min(300000, parseInt(bsInput.value, 10) || 3000)) : 3000;
+    // Trial counts from the simulation setup
+    var trials = readTrialCounts();
+    var info = metricInfoOf(snapshot);
 
     destroyAllSamplingErrorCharts();
 
     var cL = window.SharedChartLegend;
 
-    // Pre-compute all curves for both parameters
+    // Pre-compute all curves: one set of draws per model and method gives both parameters
+    var curvesByMethod = {};
+    SE_METHODS.forEach(function (m) {
+      var nIter = m.key === 'bootstrap' ? trials.bootstrap : trials.montecarlo;
+      curvesByMethod[m.key] = {};
+      models.forEach(function (model) {
+        var data = orientedValues(dataByModel[model], info);
+        curvesByMethod[m.key][model] = computeSamplingErrorCurves(data, m.key, nIter, info);
+      });
+    });
     var allCurves = {}; // allCurves[param][methodKey] = { models: [...], avg: [...] }
     ['mean', 'std'].forEach(function (param) {
       allCurves[param] = {};
       SE_METHODS.forEach(function (m) {
-        var nIter = m.key === 'bootstrap' ? bsTrials : mcTrials;
         var modelCurves = models.map(function (model) {
-          var data = dataByModel[model].filter(function (v) { return Number.isFinite(v); });
           return {
             model: model,
-            curve: computeSamplingErrorCurve(data, m.key, param, nIter)
+            curve: curvesByMethod[m.key][model][param]
           };
         });
         var avg = SAMPLE_SIZES.map(function (_, i) {
@@ -1082,12 +1169,12 @@ document.addEventListener('DOMContentLoaded', function () {
           return +(v - avgError[i - 1]).toFixed(6);
         });
         errorDatasets.push({
-          label: 'Avg', data: avgError,
+          label: tr('average', 'Average'), data: avgError,
           borderColor: avgLineColor(), backgroundColor: legendBg(avgLineColor()), borderWidth: 2.5,
           fill: false, tension: 0.2, pointRadius: 0, order: 0
         });
         derivDatasets.push({
-          label: 'Avg', data: avgDeriv,
+          label: tr('average', 'Average'), data: avgDeriv,
           borderColor: avgLineColor(), backgroundColor: legendBg(avgLineColor()), borderWidth: 2.5,
           fill: false, tension: 0.2, pointRadius: 0, order: 0
         });
@@ -1308,12 +1395,16 @@ document.addEventListener('DOMContentLoaded', function () {
   function buildSamplingErrorExpandMap() {
     var map = {};
     ['mean', 'std'].forEach(function (param) {
-      var pLabel = param === 'mean' ? 'Mean' : 'Std';
       SE_METHODS.forEach(function (m) {
         map['btn-expand-se-' + param + '-' + m.key] = {
           errorKey: param + '-' + m.key + '-error',
           derivKey: param + '-' + m.key + '-deriv',
-          title: m.label + ' \u2014 Sampling Error (' + pLabel + ')'
+          // resolved when the modal opens, in the language of the page at that moment
+          title: function () {
+            var method = m.key === 'analytical' ? tr('methodAnalytical', m.label) : m.label;
+            var pLabel = param === 'mean' ? tr('samplingErrorTabMean', 'Mean') : tr('samplingErrorTabStd', 'Std');
+            return method + ' \u2014 ' + tr('modalStandardError', 'Standard error') + ' (' + pLabel + ')';
+          }
         };
       });
     });
@@ -1405,7 +1496,7 @@ document.addEventListener('DOMContentLoaded', function () {
       var srcDeriv = samplingErrorCharts[info.derivKey];
       if (!srcError || !samplingModalOverlay || !samplingModalCanvas) return;
       closeSamplingModal();
-      if (samplingModalTitle) samplingModalTitle.textContent = info.title;
+      if (samplingModalTitle) samplingModalTitle.textContent = info.title();
       samplingModalOverlay.classList.remove('hidden');
       document.body.style.overflow = 'hidden';
       if (seModalLegendEl) seModalLegendEl.style.display = '';

@@ -8,11 +8,11 @@ webapp_description: Architecture diagrams, parameter counts, and dataset referen
 header_title: Model & Data Inspector
 header_subtitle: Architecture and dataset reference
 intro_title: Know the models behind the numbers
-intro_text: Architecture diagrams, parameter counts and dataset details for every model in the study — the ground truth behind every variance comparison.
+intro_text: Architecture diagrams, parameter counts, and dataset details for each model in the study. These are the models compared in the variance analyses.
 footer_report_enabled: true
 footer_report_label: Report problem
-footer_credits_html: |
-  <p>Author: <a href="https://enheragu.github.io/" target="_blank" rel="noopener noreferrer">Enrique Heredia-Aguado</a></p>
+footer_credits:
+  - role: author
 project: mlv-tools
 og_image: /mlv-tools/model-inspector/assets/og-image.svg
 og_image_alt: Model & Data Inspector preview
@@ -39,6 +39,7 @@ custom_js:
         <main class="inspector-main">
           <section id="model-table-section" class="inspector-section"></section>
           <section id="dataset-info-section" class="inspector-section"></section>
+          <section id="hardware-section" class="inspector-section"></section>
         </main>
       </div>
     </section>

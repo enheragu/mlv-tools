@@ -14,7 +14,7 @@ def _validate(payload):
     n_max = payload.get('n_samples_max', 5)
     if n_min < 1 or n_max < n_min:
         raise ValueError('Invalid sample range.')
-    if payload.get('montecarlo_trials', 6000) < 50 or payload.get('bootstrap_trials', 6000) < 50:
+    if payload.get('montecarlo_trials', 40000) < 50 or payload.get('bootstrap_trials', 40000) < 50:
         raise ValueError('Trials too low.')
     for model in payload['selected_models']:
         if not payload['metric_data'].get(model):
@@ -25,19 +25,28 @@ def _expected_order(metric_data, selected):
     return [selected[i] for i in np.argsort(maxes).tolist()]
 
 def _kurtosis_fisher(x):
-    n = len(x)
-    if n < 4:
+    # g2 = m4 / m2^2 - 3 (population moments), the default of scipy.stats.kurtosis used by the articles
+    if len(x) < 4:
         return 0.0
-    m = np.mean(x)
-    diff = x - m
+    diff = x - np.mean(x)
     m2 = np.mean(diff ** 2)
     if m2 < 1e-14:
         return 0.0
-    m4 = np.mean(diff ** 4)
-    k = m4 / (m2 ** 2) - 3
-    return float(((n + 1) * k + 6) * (n - 1) / ((n - 2) * (n - 3)))
+    return float(np.mean(diff ** 4) / (m2 ** 2) - 3)
 
-def _normality_rows(metric_data, selected):
+def _shapiro_p_without_ties(shapiro, values, draws, seed=0):
+    # Shapiro-Wilk p-value of a metric that takes discrete values, where the ties alone can make the test reject:
+    # uniform noise of half the resolution, median p-value over the given number of draws, with its own generator so the global
+    # random state of the simulations is untouched. Same as mnist-learning-playground distribution_analysis.py
+    # shapiroPvalueWithoutTies, which the MNIST article runs with 20000 draws (Table A.3); without ties it is the plain p.
+    unique_values = np.unique(np.round(values, 9))
+    if unique_values.size == values.size:
+        return float(shapiro(values)[1])
+    half_step = float(np.min(np.diff(unique_values))) / 2
+    rng = np.random.default_rng(seed)
+    return float(np.median([shapiro(values + rng.uniform(-half_step, half_step, values.size))[1] for _ in range(draws)]))
+
+def _normality_rows(metric_data, selected, tie_draws=200):
     try:
         from scipy.stats import shapiro as _shapiro
     except Exception:
@@ -46,11 +55,13 @@ def _normality_rows(metric_data, selected):
     for model in selected:
         values = metric_data[model]
         n = int(values.size)
-        sw, sp = None, None
+        sw, sp, sp_nt = None, None, None
         if _shapiro and n >= 3:
             try:
                 sw, sp = _shapiro(values)
                 sw, sp = float(sw), float(sp)
+                if tie_draws > 0:
+                    sp_nt = _shapiro_p_without_ties(_shapiro, values, tie_draws)
             except Exception:
                 pass
         rows.append({
@@ -58,26 +69,47 @@ def _normality_rows(metric_data, selected):
             'median': float(np.median(values)),
             'mean': float(np.mean(values)),
             'kurtosis_fisher': _kurtosis_fisher(values),
-            'shapiro_w': sw, 'shapiro_p': sp,
+            'shapiro_w': sw, 'shapiro_p': sp, 'shapiro_p_without_ties': sp_nt,
         })
     return rows
 
-def _simulate_switched(metric_data, expected_order, n_samples, trials, method):
+TIE_TOLERANCE = 1e-9
+
+def _mc_lognormal_fit(values, negated):
+    # Lognormal fitted to the runs by maximum likelihood (mean and ddof = 0 std of their logarithms), the Monte Carlo
+    # family of the CPC18 article (cpc18-learning-playground 20_stable_numbers.py blockInvertedOrder and
+    # 21_ablation_trees_stable.py). A lower-is-better metric arrives negated, so the fit uses the positive errors and
+    # the draws are negated back.
+    logs = np.log(-values if negated else values)
+    return float(np.mean(logs)), max(float(np.std(logs, ddof=0)), 1e-12), (-1.0 if negated else 1.0)
+
+def _simulate_switched(metric_data, expected_order, n_samples, trials, method, family='normal', negated=False):
+    # Probability that N runs per model rank the models in another order than all their runs do, with each model
+    # summarized by the best of its N runs (reference: order of the maxima of all the runs) or by their mean
+    # (reference: order of the means). Both summaries use the same draws, as in the tables of the MNIST article
+    # (mnist-learning-playground scripts/article/switched_probability.py).
     model_max = np.array([float(np.max(metric_data[m])) for m in expected_order])
-    orig_idx = np.argsort(model_max)
-    if method == 'mc':
-        means = np.array([float(np.mean(metric_data[m])) for m in expected_order])
+    model_mean = np.array([float(np.mean(metric_data[m])) for m in expected_order])
+    if method == 'mc' and family == 'lognormal':
+        groups = []
+        for m in expected_order:
+            mu, sigma, sign = _mc_lognormal_fit(metric_data[m], negated)
+            groups.append(sign * np.exp(np.random.normal(mu, sigma, size=(trials, n_samples))))
+    elif method == 'mc':
         stds = np.clip([float(np.std(metric_data[m], ddof=0)) for m in expected_order], 1e-12, None)
-        groups = [np.random.normal(means[i], stds[i], size=(trials, n_samples)) for i in range(len(expected_order))]
+        groups = [np.random.normal(model_mean[i], stds[i], size=(trials, n_samples)) for i in range(len(expected_order))]
     else:
         groups = [np.random.choice(metric_data[m], size=(trials, n_samples), replace=True) for m in expected_order]
-    best = np.column_stack([np.max(g, axis=1) for g in groups])
-    # Only a strict inversion counts: a tie reverses nothing, and resolving it by position would
-    # depend on the order of the models (same rule as mnist-learning-playground).
-    in_orig_order = best[:, orig_idx]
-    return float(np.count_nonzero(np.any(np.diff(in_orig_order, axis=1) < 0, axis=1)) / trials)
+    out = {}
+    for stat, fn, reference in (('best', np.max, model_max), ('mean', np.mean, model_mean)):
+        summary = np.column_stack([fn(g, axis=1) for g in groups])
+        # Only a strict inversion counts: a tie reverses nothing, and resolving it by position would depend on the
+        # order of the models. The tolerance absorbs the rounding of the means.
+        in_ref_order = summary[:, np.argsort(reference)]
+        out[stat] = float(np.count_nonzero(np.any(np.diff(in_ref_order, axis=1) < -TIE_TOLERANCE, axis=1)) / trials)
+    return out
 
-def _simulate_decision_paths(metric_data, selected_models, condition_meta, trials, method):
+def _simulate_decision_paths(metric_data, selected_models, condition_meta, trials, method, family='normal', negated=False):
     from itertools import product as iproduct
 
     factor_order = [str(x) for x in (condition_meta.get('factor_order') or []) if str(x)]
@@ -89,7 +121,9 @@ def _simulate_decision_paths(metric_data, selected_models, condition_meta, trial
         return []
 
     n_models = len(active_models)
-    global_best = max(active_models, key=lambda m: float(np.max(metric_data[m])))
+    # Global best = the condition with the best mean of its runs, as in both articles (MNIST: 06_ablation_tests.tex:29,
+    # where it is also the best single run; CPC18: 21_ablation_trees_stable.py).
+    global_best = max(active_models, key=lambda m: float(np.mean(metric_data[m])))
     global_best_factors = model_factors.get(global_best, {})
     global_best_idx = active_models.index(global_best)
 
@@ -114,7 +148,10 @@ def _simulate_decision_paths(metric_data, selected_models, condition_meta, trial
     for ci in range(n_combos):
         combo_model_lists.append(np.where(np.all(model_lidx == combo_arr[ci], axis=1))[0])
 
-    if method == 'mc':
+    if method == 'mc' and family == 'lognormal':
+        fits = np.array([_mc_lognormal_fit(metric_data[m], negated) for m in active_models])
+        all_samples = fits[:, 2:3] * np.exp(np.random.normal(fits[:, 0:1], fits[:, 1:2], size=(n_models, trials)))
+    elif method == 'mc':
         means = np.array([float(np.mean(metric_data[m])) for m in active_models])
         stds = np.clip([float(np.std(metric_data[m], ddof=0)) for m in active_models], 1e-12, None)
         all_samples = np.random.normal(means[:, None], stds[:, None], size=(n_models, trials))
@@ -267,20 +304,29 @@ def _simulate_decision_paths(metric_data, selected_models, condition_meta, trial
 def analyze(payload_json_str):
     payload = json.loads(payload_json_str)
     _validate(payload)
+    # The viewer leaves the seed unset on purpose; the optional local API can pass one to reproduce a result.
+    if payload.get('seed') is not None:
+        np.random.seed(int(payload['seed']))
     sim_method = (payload.get('sim_method') or 'both').lower()
+    # Monte Carlo family of the metric ('normal' or 'lognormal'), and whether the data arrive negated because the
+    # metric is lower-is-better (the simulations always work in higher-is-better space).
+    family = str(payload.get('mc_family') or 'normal').lower()
+    negated = bool(payload.get('lower_is_better'))
     metric_data = {m: np.array(payload['metric_data'][m], dtype=float) for m in payload['selected_models']}
     expected_order = _expected_order(metric_data, payload['selected_models'])
-    normality = _normality_rows(metric_data, payload['selected_models'])
+    # Only the Monte Carlo call computes the test: the viewer shows its rows and drops the Bootstrap ones.
+    tie_draws = int(payload.get('shapiro_tie_draws', 200)) if sim_method in ('mc', 'both') else 0
+    normality = _normality_rows(metric_data, payload['selected_models'], tie_draws)
     mode = (payload.get('analysis_mode') or 'auto').lower().strip()
 
     if mode == 'ablation':
         condition_meta = payload.get('condition_meta') or {}
-        mc_t = int(payload.get('montecarlo_trials', 6000))
-        bs_t = int(payload.get('bootstrap_trials', 6000))
+        mc_t = int(payload.get('montecarlo_trials', 40000))
+        bs_t = int(payload.get('bootstrap_trials', 40000))
         if sim_method == 'mc':
-            rows = _simulate_decision_paths(metric_data, payload['selected_models'], condition_meta, mc_t, 'mc')
+            rows = _simulate_decision_paths(metric_data, payload['selected_models'], condition_meta, mc_t, 'mc', family, negated)
         elif sim_method == 'bs':
-            rows = _simulate_decision_paths(metric_data, payload['selected_models'], condition_meta, bs_t, 'bs')
+            rows = _simulate_decision_paths(metric_data, payload['selected_models'], condition_meta, bs_t, 'bs', family, negated)
         else:
             rows = []
         return json.dumps({'expected_order': expected_order, 'normality': normality, 'switched': [], 'decision_paths': rows})
@@ -288,10 +334,11 @@ def analyze(payload_json_str):
     switched = []
     for n in range(payload.get('n_samples_min', 1), payload.get('n_samples_max', 5) + 1):
         row = {'n_samples': n}
-        if sim_method in ('mc', 'both'):
-            row['montecarlo_p_switched'] = _simulate_switched(metric_data, expected_order, n, int(payload.get('montecarlo_trials', 6000)), 'mc')
-        if sim_method in ('bs', 'both'):
-            row['bootstrap_p_switched'] = _simulate_switched(metric_data, expected_order, n, int(payload.get('bootstrap_trials', 6000)), 'bs')
+        for method, prefix, key in (('mc', 'montecarlo', 'montecarlo_trials'), ('bs', 'bootstrap', 'bootstrap_trials')):
+            if sim_method in (method, 'both'):
+                p = _simulate_switched(metric_data, expected_order, n, int(payload.get(key, 40000)), method, family, negated)
+                row[prefix + '_p_switched'] = p['best']
+                row[prefix + '_p_switched_mean'] = p['mean']
         switched.append(row)
     return json.dumps({'expected_order': expected_order, 'normality': normality, 'switched': switched, 'decision_paths': []})
 `;
@@ -308,12 +355,12 @@ def analyze(payload_json_str):
       packages: ['numpy'],
       pythonCode: ANALYSIS_PY,
     });
-    // scipy (used only for the optional Shapiro normality test) loads lazily
-    // in the background so first-analysis latency isn't blocked on it, same
-    // as the original worker's fire-and-forget loadPackage(['scipy']).
-    rt.ready().then(function () {
-      rt.loadPackages(['scipy']).catch(function () {});
-    });
+    // scipy is used only for the Shapiro-Wilk test of the normality table, which comes from the 'mc' worker. It
+    // starts loading in the background with the page; the first analysis waits for it, so the table never shows
+    // the test as unavailable just because the package had not arrived yet. The 'bs' worker does not load it.
+    rt.scipyReady = role === 'mc'
+      ? rt.ready().then(function () { return rt.loadPackages(['scipy']); }).catch(function () {})
+      : Promise.resolve();
     _runtimes[role] = rt;
     return rt;
   }
@@ -332,19 +379,18 @@ def analyze(payload_json_str):
   }
 
   function _dispatch(role, payload) {
-    return _getRuntime(role).call('analyze', JSON.stringify(payload)).then(function (resultJson) {
+    var rt = _getRuntime(role);
+    return rt.scipyReady.then(function () {
+      return rt.call('analyze', JSON.stringify(payload));
+    }).then(function (resultJson) {
       return JSON.parse(resultJson);
     });
   }
 
   function _mergeSwitched(mc, bs) {
     var byN = {};
-    (mc || []).forEach(function (r) {
-      byN[r.n_samples] = { n_samples: r.n_samples, montecarlo_p_switched: r.montecarlo_p_switched };
-    });
-    (bs || []).forEach(function (r) {
-      if (byN[r.n_samples]) byN[r.n_samples].bootstrap_p_switched = r.bootstrap_p_switched;
-      else byN[r.n_samples] = { n_samples: r.n_samples, bootstrap_p_switched: r.bootstrap_p_switched };
+    (mc || []).concat(bs || []).forEach(function (r) {
+      byN[r.n_samples] = Object.assign(byN[r.n_samples] || {}, r);
     });
     return Object.values(byN).sort(function (a, b) { return a.n_samples - b.n_samples; });
   }

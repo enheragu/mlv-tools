@@ -10,11 +10,11 @@ with_pyodide_runtime: true
 header_title: Standardizing Comparisons
 header_subtitle: Align metrics and protocols before comparing models
 intro_title: A single reported result is often one lucky run
-intro_text: See how many repeated runs it takes for scores and rankings to settle, so a comparison stops hinging on one lucky run.
+intro_text: Estimate the number of repeated runs needed for scores and rankings to settle, so that a comparison no longer depends on one lucky run.
 footer_report_enabled: true
 footer_report_label: Report problem
-footer_credits_html: |
-  <p>Author: <a href="https://enheragu.github.io/" target="_blank" rel="noopener noreferrer">Enrique Heredia-Aguado</a></p>
+footer_credits:
+  - role: author
 custom_css:
   - /mlv-tools/assets/tool-core/mlva/comparison-shell.css
   - css/style.css
@@ -48,7 +48,7 @@ custom_js:
               <div class="shared-tabbed-panel">
                 <div class="models-head-row panel-block">
                   <h3 class="models-title-inline shared-card-title"><span id="config-title">Data setup</span> · <span id="models-label">Models</span></h3>
-                  <div class="shared-segmented-group shared-segmented-sm" role="group" aria-label="Model selection actions">
+                  <div class="shared-segmented-group shared-segmented-sm" role="group" aria-label="Model selection actions" data-i18n-aria="modelSelectionAria">
                     <button id="btn-all" class="btn-ghost btn-sm" type="button">Select all</button>
                     <button id="btn-clear" class="btn-ghost btn-sm" type="button">Clear</button>
                   </div>
@@ -64,7 +64,7 @@ custom_js:
                       <label id="mc-trials-label" for="mc-trials-input">Monte Carlo simulations</label>
                       <div class="stepper">
                         <button class="btn-stepper" data-step-target="mc-trials-input" data-step="-500" type="button">−</button>
-                        <input id="mc-trials-input" type="number" min="200" max="300000" step="100" value="6000">
+                        <input id="mc-trials-input" type="number" min="200" max="300000" step="100" value="40000">
                         <button class="btn-stepper" data-step-target="mc-trials-input" data-step="500" type="button">+</button>
                       </div>
                     </div>
@@ -72,14 +72,24 @@ custom_js:
                       <label id="bs-trials-label" for="bs-trials-input">Bootstrap resamples</label>
                       <div class="stepper">
                         <button class="btn-stepper" data-step-target="bs-trials-input" data-step="-500" type="button">−</button>
-                        <input id="bs-trials-input" type="number" min="200" max="300000" step="100" value="6000">
+                        <input id="bs-trials-input" type="number" min="200" max="300000" step="100" value="40000">
                         <button class="btn-stepper" data-step-target="bs-trials-input" data-step="500" type="button">+</button>
                       </div>
                     </div>
                   </div>
                   <div class="select-row">
                     <div>
-                      <label for="sampling-pmin-input">Percentile range (min)</label>
+                      <label id="shapiro-ties-label" for="shapiro-ties-input">Shapiro–Wilk draws without ties</label>
+                      <div class="stepper">
+                        <button class="btn-stepper" data-step-target="shapiro-ties-input" data-step="-100" type="button">−</button>
+                        <input id="shapiro-ties-input" type="number" min="0" max="20000" step="100" value="200">
+                        <button class="btn-stepper" data-step-target="shapiro-ties-input" data-step="100" type="button">+</button>
+                      </div>
+                    </div>
+                  </div>
+                  <div class="select-row">
+                    <div>
+                      <label for="sampling-pmin-input" data-i18n="percentileRangeMin">Percentile range (min)</label>
                       <div class="stepper">
                         <button class="btn-stepper" data-step-target="sampling-pmin-input" data-step="-1" type="button">−</button>
                         <input id="sampling-pmin-input" type="number" min="1" max="99" step="1" value="85">
@@ -87,7 +97,7 @@ custom_js:
                       </div>
                     </div>
                     <div>
-                      <label for="sampling-pmax-input">Percentile range (max)</label>
+                      <label for="sampling-pmax-input" data-i18n="percentileRangeMax">Percentile range (max)</label>
                       <div class="stepper">
                         <button class="btn-stepper" data-step-target="sampling-pmax-input" data-step="-1" type="button">−</button>
                         <input id="sampling-pmax-input" type="number" min="2" max="100" step="1" value="100">
@@ -106,12 +116,12 @@ custom_js:
                 <label class="shared-range-control range-double" id="percentile-range-label">
                   <span class="shared-range-label-row">
                     <strong id="val-percentile-min" class="shared-range-value">85</strong>
-                    <span id="lbl-percentile-range">Percentile range</span>
+                    <span id="lbl-percentile-range" data-i18n="percentileRange">Percentile range</span>
                     <strong id="val-percentile-max" class="shared-range-value">100</strong>
                   </span>
                   <div class="range-double-track" id="percentile-range-track">
-                    <input id="percentile-range-slider-min" type="range" min="0" max="100" value="85" step="1" aria-label="Min percentile">
-                    <input id="percentile-range-slider-max" type="range" min="0" max="100" value="100" step="1" aria-label="Max percentile">
+                    <input id="percentile-range-slider-min" type="range" min="0" max="100" value="85" step="1" aria-label="Min percentile" data-i18n-aria="percentileMin">
+                    <input id="percentile-range-slider-max" type="range" min="0" max="100" value="100" step="1" aria-label="Max percentile" data-i18n-aria="percentileMax">
                   </div>
                 </label>
               </div>
@@ -136,20 +146,20 @@ custom_js:
   <div id="chart-modal-overlay" class="chart-modal-overlay hidden">
     <div class="chart-modal">
       <div class="chart-modal-head">
-        <h3 class="shared-plot-title">Survival function plot</h3>
-        <button id="btn-close-chart-modal" class="btn-outline btn-chart-close" type="button">Close</button>
+        <h3 class="shared-plot-title" data-i18n="chartTitle">Survival function plot</h3>
+        <button id="btn-close-chart-modal" class="btn-outline btn-chart-close" type="button" data-i18n="close">Close</button>
       </div>
       <canvas id="survival-chart-modal"></canvas>
       <div class="plot-range-controls range-skin-vivid">
         <label class="shared-range-control range-double" id="percentile-range-label-modal">
           <span class="shared-range-label-row">
             <strong id="val-percentile-min-modal" class="shared-range-value">85</strong>
-            <span>Percentile range</span>
+            <span data-i18n="percentileRange">Percentile range</span>
             <strong id="val-percentile-max-modal" class="shared-range-value">100</strong>
           </span>
           <div class="range-double-track" id="percentile-range-track-modal">
-            <input id="percentile-range-slider-min-modal" type="range" min="0" max="100" value="85" step="1" aria-label="Min percentile">
-            <input id="percentile-range-slider-max-modal" type="range" min="0" max="100" value="100" step="1" aria-label="Max percentile">
+            <input id="percentile-range-slider-min-modal" type="range" min="0" max="100" value="85" step="1" aria-label="Min percentile" data-i18n-aria="percentileMin">
+            <input id="percentile-range-slider-max-modal" type="range" min="0" max="100" value="100" step="1" aria-label="Max percentile" data-i18n-aria="percentileMax">
           </div>
         </label>
       </div>
@@ -160,7 +170,7 @@ custom_js:
     <div class="chart-modal">
       <div class="chart-modal-head">
         <h3 id="sampling-modal-title" class="shared-plot-title"></h3>
-        <button id="btn-close-sampling-modal" class="btn-outline btn-chart-close" type="button">Close</button>
+        <button id="btn-close-sampling-modal" class="btn-outline btn-chart-close" type="button" data-i18n="close">Close</button>
       </div>
       <div class="chart-modal-body">
         <div class="se-modal-charts">
@@ -187,12 +197,12 @@ custom_js:
       {% include mlva/widget_normality_panel.html %}
 
       <section id="sampling-exceedance-block" class="panel card prechecks-card widget-box-accent hidden">
-        <h2 class="shared-intro-title">P(≥1 above threshold) by sample size</h2>
-        <p class="results-note">For the selected percentile P, probability that at least one of N samples exceeds the fitted-normal threshold. One line per model + average.</p>
+        <h2 class="shared-intro-title" data-i18n="exceedanceTitle">P(≥1 above threshold) by sample size</h2>
+        <p class="results-note" data-i18n="exceedanceNote">For the selected percentile P, probability that at least one of N samples exceeds the empirical P-th percentile of the runs. One line per model, plus the average.</p>
         <div class="plot-range-controls range-skin-vivid">
           <label class="shared-range-control" for="sampling-percentile-slider">
             <span class="shared-range-label-row">
-              <span>Percentile P</span>
+              <span data-i18n="percentileP">Percentile P</span>
               <strong id="val-sampling-percentile" class="shared-range-value">95</strong>
             </span>
             <input id="sampling-percentile-slider" type="range" min="85" max="100" value="95" step="1">
@@ -201,11 +211,13 @@ custom_js:
         <div class="decision-tree-grid sampling-plots-grid">
           {% include widgets/widget_plot_card.html
             title='Bootstrap'
+            button_i18n_key='expand'
             canvas_id='sampling-bs-chart'
             button_id='btn-expand-sampling-bs'
           %}
           {% include widgets/widget_plot_card.html
             title='Monte Carlo'
+            button_i18n_key='expand'
             canvas_id='sampling-mc-chart'
             button_id='btn-expand-sampling-mc'
           %}
@@ -213,16 +225,18 @@ custom_js:
       </section>
 
       <section id="sampling-avg-block" class="panel card prechecks-card widget-box-accent hidden">
-        <h2 class="shared-intro-title">Model-average exceedance across percentile range</h2>
-        <p class="results-note">Each line is the model-average exceedance curve for one percentile in the computed range. Shows how the curve shifts as the threshold tightens.</p>
+        <h2 class="shared-intro-title" data-i18n="avgExceedanceTitle">Model-average exceedance across percentile range</h2>
+        <p class="results-note" data-i18n="avgExceedanceNote">Each line is the model-average exceedance curve for one percentile in the computed range. The lines show the shift of the curve as the threshold tightens.</p>
         <div class="decision-tree-grid sampling-plots-grid">
           {% include widgets/widget_plot_card.html
             title='Bootstrap'
+            button_i18n_key='expand'
             canvas_id='sampling-avg-bs-chart'
             button_id='btn-expand-sampling-avg-bs'
           %}
           {% include widgets/widget_plot_card.html
             title='Monte Carlo'
+            button_i18n_key='expand'
             canvas_id='sampling-avg-mc-chart'
             button_id='btn-expand-sampling-avg-mc'
           %}
@@ -230,12 +244,12 @@ custom_js:
       </section>
 
       <section id="sampling-error-block" class="panel card prechecks-card widget-box-accent hidden">
-        <h2 id="sampling-error-title" class="shared-intro-title">Sampling error vs. sample size</h2>
-        <p id="sampling-error-note" class="results-note" data-inline-cite>The sampling error (standard error of the mean) decreases as &sigma;/&radic;N. A few extra training runs can substantially reduce estimation uncertainty. The derivative plot below highlights where diminishing returns set in (Section 4.2).</p>
+        <h2 id="sampling-error-title" class="shared-intro-title" data-i18n="samplingErrorTitle">Standard error vs. sample size</h2>
+        <p id="sampling-error-note" class="results-note" data-inline-cite data-i18n="samplingErrorNote">The standard error of the mean decreases as &sigma;/&radic;N. A few extra training runs can considerably reduce estimation uncertainty. The derivative plot below highlights where diminishing returns set in (Section 4.2).</p>
         <section class="shared-tabbed-shell shared-tabbed-shell-strip">
-          <div id="sampling-error-param-tabs" class="shared-tablist shared-tablist-joined" role="tablist" aria-label="Sampling error parameter">
-            <button class="shared-tab active" role="tab" aria-selected="true" aria-controls="sampling-error-tab-mean" data-se-param="mean" type="button">Mean</button>
-            <button class="shared-tab" role="tab" aria-selected="false" aria-controls="sampling-error-tab-std" data-se-param="std" type="button">Std</button>
+          <div id="sampling-error-param-tabs" class="shared-tablist shared-tablist-joined" role="tablist" aria-label="Standard error parameter" data-i18n-aria="seParamAria">
+            <button class="shared-tab active" role="tab" aria-selected="true" aria-controls="sampling-error-tab-mean" data-se-param="mean" type="button" data-i18n="samplingErrorTabMean">Mean</button>
+            <button class="shared-tab" role="tab" aria-selected="false" aria-controls="sampling-error-tab-std" data-se-param="std" type="button" data-i18n="samplingErrorTabStd">Std</button>
           </div>
           <div class="shared-tabbed-panel">
             <div id="sampling-error-tab-mean" role="tabpanel">
@@ -244,14 +258,15 @@ custom_js:
               {% endcapture %}
               {% include widgets/widget_content_box.html
                 title='Plot legend'
+                title_i18n_key='plotLegend'
                 title_tone='subtle'
                 body=se_legend_mean_body
               %}
               <div class="decision-tree-grid sampling-error-triple-grid">
                 <section class="panel panel-chart card shared-plot-card se-dual-card">
                   <div class="card-headline shared-plot-headline">
-                    <h3 class="shared-plot-title">Analytical</h3>
-                    <button id="btn-expand-se-mean-analytical" class="btn-outline btn-chart-expand" type="button">Expand</button>
+                    <h3 class="shared-plot-title" data-i18n="methodAnalytical">Analytical</h3>
+                    <button id="btn-expand-se-mean-analytical" class="btn-outline btn-chart-expand" type="button" data-i18n="expand">Expand</button>
                   </div>
                   <div class="chart-wrap se-dual-top"><canvas id="se-mean-analytical-chart" class="shared-plot-canvas"></canvas></div>
                   <div class="chart-wrap se-dual-bottom"><canvas id="se-mean-analytical-deriv-chart" class="shared-plot-canvas"></canvas></div>
@@ -259,7 +274,7 @@ custom_js:
                 <section class="panel panel-chart card shared-plot-card se-dual-card">
                   <div class="card-headline shared-plot-headline">
                     <h3 class="shared-plot-title">Bootstrap</h3>
-                    <button id="btn-expand-se-mean-bootstrap" class="btn-outline btn-chart-expand" type="button">Expand</button>
+                    <button id="btn-expand-se-mean-bootstrap" class="btn-outline btn-chart-expand" type="button" data-i18n="expand">Expand</button>
                   </div>
                   <div class="chart-wrap se-dual-top"><canvas id="se-mean-bootstrap-chart" class="shared-plot-canvas"></canvas></div>
                   <div class="chart-wrap se-dual-bottom"><canvas id="se-mean-bootstrap-deriv-chart" class="shared-plot-canvas"></canvas></div>
@@ -267,7 +282,7 @@ custom_js:
                 <section class="panel panel-chart card shared-plot-card se-dual-card">
                   <div class="card-headline shared-plot-headline">
                     <h3 class="shared-plot-title">Monte Carlo</h3>
-                    <button id="btn-expand-se-mean-montecarlo" class="btn-outline btn-chart-expand" type="button">Expand</button>
+                    <button id="btn-expand-se-mean-montecarlo" class="btn-outline btn-chart-expand" type="button" data-i18n="expand">Expand</button>
                   </div>
                   <div class="chart-wrap se-dual-top"><canvas id="se-mean-montecarlo-chart" class="shared-plot-canvas"></canvas></div>
                   <div class="chart-wrap se-dual-bottom"><canvas id="se-mean-montecarlo-deriv-chart" class="shared-plot-canvas"></canvas></div>
@@ -280,14 +295,15 @@ custom_js:
               {% endcapture %}
               {% include widgets/widget_content_box.html
                 title='Plot legend'
+                title_i18n_key='plotLegend'
                 title_tone='subtle'
                 body=se_legend_std_body
               %}
               <div class="decision-tree-grid sampling-error-triple-grid">
                 <section class="panel panel-chart card shared-plot-card se-dual-card">
                   <div class="card-headline shared-plot-headline">
-                    <h3 class="shared-plot-title">Analytical</h3>
-                    <button id="btn-expand-se-std-analytical" class="btn-outline btn-chart-expand" type="button">Expand</button>
+                    <h3 class="shared-plot-title" data-i18n="methodAnalytical">Analytical</h3>
+                    <button id="btn-expand-se-std-analytical" class="btn-outline btn-chart-expand" type="button" data-i18n="expand">Expand</button>
                   </div>
                   <div class="chart-wrap se-dual-top"><canvas id="se-std-analytical-chart" class="shared-plot-canvas"></canvas></div>
                   <div class="chart-wrap se-dual-bottom"><canvas id="se-std-analytical-deriv-chart" class="shared-plot-canvas"></canvas></div>
@@ -295,7 +311,7 @@ custom_js:
                 <section class="panel panel-chart card shared-plot-card se-dual-card">
                   <div class="card-headline shared-plot-headline">
                     <h3 class="shared-plot-title">Bootstrap</h3>
-                    <button id="btn-expand-se-std-bootstrap" class="btn-outline btn-chart-expand" type="button">Expand</button>
+                    <button id="btn-expand-se-std-bootstrap" class="btn-outline btn-chart-expand" type="button" data-i18n="expand">Expand</button>
                   </div>
                   <div class="chart-wrap se-dual-top"><canvas id="se-std-bootstrap-chart" class="shared-plot-canvas"></canvas></div>
                   <div class="chart-wrap se-dual-bottom"><canvas id="se-std-bootstrap-deriv-chart" class="shared-plot-canvas"></canvas></div>
@@ -303,7 +319,7 @@ custom_js:
                 <section class="panel panel-chart card shared-plot-card se-dual-card">
                   <div class="card-headline shared-plot-headline">
                     <h3 class="shared-plot-title">Monte Carlo</h3>
-                    <button id="btn-expand-se-std-montecarlo" class="btn-outline btn-chart-expand" type="button">Expand</button>
+                    <button id="btn-expand-se-std-montecarlo" class="btn-outline btn-chart-expand" type="button" data-i18n="expand">Expand</button>
                   </div>
                   <div class="chart-wrap se-dual-top"><canvas id="se-std-montecarlo-chart" class="shared-plot-canvas"></canvas></div>
                   <div class="chart-wrap se-dual-bottom"><canvas id="se-std-montecarlo-deriv-chart" class="shared-plot-canvas"></canvas></div>

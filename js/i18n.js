@@ -7,14 +7,14 @@
       siteTitle: 'ML Variance Analysis Tools',
       subtitle: 'A practical hub for statistical tools used in applied research',
       introTitle: 'Just pick one of your liking and get started',
-      introText: 'Each tool here targets a concrete methodological question. The goal is simple: make solid statistical reasoning easier to apply, explain, and share. Hope you enjoy! :)',
+      introText: 'Each tool here targets a concrete methodological question. The goal is to make solid statistical reasoning easier to apply, explain, and share. Hope you enjoy! :)',
       mlToolsTitle: 'ML variance analysis',
       reportProblem: 'Report problem',
       toggleTheme: 'Toggle theme',
       cards: {
         modelInspector: {
           title: 'Model & Data Inspector',
-          desc: 'Browse architecture diagrams, parameter counts, and dataset reference for every model evaluated in the study.'
+          desc: 'Browse architecture diagrams, parameter counts, and dataset reference for each model evaluated in the study.'
         },
         replicationComparison: {
           title: 'Replication and Comparison',
@@ -27,6 +27,10 @@
         standardizingComparisons: {
           title: 'Standardizing Comparisons',
           desc: 'Define consistent comparison protocols so model rankings are fair, reproducible, and less sensitive to variance artifacts.'
+        },
+        crossMachine: {
+          title: 'Replication Across Machines',
+          desc: 'Check which results of repeated runs carry over to other GPUs, CPUs, and software stacks, with the cross-machine data of the articles.'
         }
       }
     },
@@ -35,7 +39,7 @@
       siteTitle: 'ML Variance Analysis Tools',
       subtitle: 'Un hub práctico de herramientas estadísticas para investigación aplicada',
       introTitle: 'Elige la que más te encaje y juega con ella',
-      introText: 'Cada herramienta responde a una pregunta metodológica concreta. La idea es simple: hacer que el razonamiento estadístico sólido sea más fácil de aplicar, explicar y compartir. ¡Espero que te guste! :)',
+      introText: 'Cada herramienta responde a una pregunta metodológica concreta. La idea es hacer que el razonamiento estadístico sólido sea más fácil de aplicar, explicar y compartir. ¡Espero que te guste! :)',
       mlToolsTitle: 'Análisis de varianza en ML',
       reportProblem: 'Reportar problema',
       toggleTheme: 'Cambiar tema',
@@ -55,6 +59,10 @@
         standardizingComparisons: {
           title: 'Standardizing Comparisons',
           desc: 'Define protocolos de comparación consistentes para que los rankings sean más justos, reproducibles y menos sensibles a artefactos de varianza.'
+        },
+        crossMachine: {
+          title: 'Replication Across Machines',
+          desc: 'Comprueba qué resultados de los runs repetidos se mantienen en otras GPU, CPU y stacks de software, con los datos entre máquinas de los artículos.'
         }
       }
     }

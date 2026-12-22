@@ -4,13 +4,16 @@
   function buildApiPayload(options) {
     var selectedModels = Array.isArray(options && options.selectedModels) ? options.selectedModels : [];
     var dataByModel = (options && options.dataByModel) || {};
-    var montecarloTrials = Number(options && options.montecarloTrials) || 20000;
-    var bootstrapTrials = Number(options && options.bootstrapTrials) || 20000;
+    var montecarloTrials = Number(options && options.montecarloTrials) || 40000;
+    var bootstrapTrials = Number(options && options.bootstrapTrials) || 40000;
     var nSamplesMin = Number(options && options.nSamplesMin) || 1;
     var nSamplesMax = Number(options && options.nSamplesMax) || 5;
     var pairingMode = String((options && options.pairingMode) || 'unpaired');
     var groupingField = String((options && options.groupingField) || '');
     var analysisMode = String((options && options.analysisMode) || 'auto');
+    var mcFamily = String((options && options.mcFamily) || 'normal');
+    var shapiroTieDraws = Number(options && options.shapiroTieDraws);
+    var lowerIsBetter = !!(options && options.lowerIsBetter);
     var conditionMeta = options && options.conditionMeta && typeof options.conditionMeta === 'object'
       ? options.conditionMeta
       : null;
@@ -32,6 +35,9 @@
       grouping_field: groupingField,
       analysis_mode: analysisMode,
       condition_meta: conditionMeta,
+      mc_family: mcFamily,
+      shapiro_tie_draws: Number.isFinite(shapiroTieDraws) ? shapiroTieDraws : 200,
+      lower_is_better: lowerIsBetter,
     };
   }
 

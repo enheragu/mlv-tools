@@ -10,11 +10,11 @@ with_pyodide_runtime: true
 header_title: Ablation Tests
 header_subtitle: Compare component variants under repeated training runs
 intro_title: Sequential ablations can miss the true optimum
-intro_text: See how much each component moves the metric, and whether that change survives repeated training runs.
+intro_text: Measure the effect of each component on the metric, and check whether that change persists across repeated training runs.
 footer_report_enabled: true
 footer_report_label: Report problem
-footer_credits_html: |
-  <p>Author: <a href="https://enheragu.github.io/" target="_blank" rel="noopener noreferrer">Enrique Heredia-Aguado</a></p>
+footer_credits:
+  - role: author
 custom_css:
   - /mlv-tools/assets/tool-core/mlva/comparison-shell.css
   - css/style.css
@@ -49,7 +49,7 @@ custom_js:
               <div class="shared-tabbed-panel">
                 <div class="models-head-row panel-block">
                   <h3 class="models-title-inline shared-card-title"><span id="config-title">Data setup</span> · <span id="models-label">Models</span></h3>
-                  <div class="shared-segmented-group shared-segmented-sm" role="group" aria-label="Model selection actions">
+                  <div class="shared-segmented-group shared-segmented-sm" role="group" aria-label="Model selection actions" data-i18n-aria="modelSelectionAria">
                     <button id="btn-all" class="btn-ghost btn-sm" type="button">Select all</button>
                     <button id="btn-clear" class="btn-ghost btn-sm" type="button">Clear</button>
                   </div>
@@ -65,13 +65,21 @@ custom_js:
                       input_id='mc-trials-input'
                       label_id='mc-trials-label'
                       label_text='Monte Carlo simulations'
-                      min=200 max=300000 step=100 value=6000 delta=500
+                      min=200 max=300000 step=100 value=40000 delta=500
                     %}
                     {% include mlva/widget_stepper_input.html
                       input_id='bs-trials-input'
                       label_id='bs-trials-label'
                       label_text='Bootstrap resamples'
-                      min=200 max=300000 step=100 value=6000 delta=500
+                      min=200 max=300000 step=100 value=40000 delta=500
+                    %}
+                  </div>
+                  <div class="select-row">
+                    {% include mlva/widget_stepper_input.html
+                      input_id='shapiro-ties-input'
+                      label_id='shapiro-ties-label'
+                      label_text='Shapiro–Wilk draws without ties'
+                      min=0 max=20000 step=100 value=200 delta=100
                     %}
                   </div>
                   <button id="run-sim" class="btn-primary btn-block" type="button">Compute results</button>
@@ -113,13 +121,14 @@ custom_js:
 
       <section id="decision-tree-block" class="hidden">
         {% capture decision_tree_body %}
-          <p id="decision-tree-intro" class="results-note">Starting from each fixed condition, this view shows the probability of reaching the global best condition.</p>
+          <p id="decision-tree-intro" class="results-note" data-i18n="decisionTreeIntro">Starting from each fixed condition, this view shows the probability of reaching the global best condition.</p>
           <div id="decision-tree-canvas" class="decision-tree-canvas"></div>
         {% endcapture %}
         {% include widgets/widget_content_box.html
           panel_class='panel card decision-tree-card'
           title='Decision path tree'
           title_id='decision-tree-title'
+          title_i18n_key='decisionTreeTitle'
           title_tone='accent'
           body=decision_tree_body
         %}
@@ -139,7 +148,7 @@ custom_js:
           <label class="shared-range-control" for="seed-index-slider">
             <span class="shared-range-label-row">
               <span id="seed-index-label-text">Seed</span>
-              <span class="shared-range-value seed-id-display">index: <strong id="seed-index-label-value">1</strong>; ID: <code id="seed-id-value"></code></span>
+              <span class="shared-range-value seed-id-display"><span data-i18n="seedIndexLabel">index:</span> <strong id="seed-index-label-value">1</strong>; ID: <code id="seed-id-value"></code></span>
             </span>
             <input id="seed-index-slider" type="range" min="1" max="1" value="1" step="1">
           </label>
@@ -152,8 +161,8 @@ custom_js:
   <div id="interaction-modal-overlay" class="chart-modal-overlay hidden">
     <div class="chart-modal">
       <div class="chart-modal-head">
-        <h3 id="interaction-modal-title" class="shared-plot-modal-title">Interaction plot</h3>
-        <button id="btn-close-interaction-modal" class="btn-outline btn-chart-close" type="button">Close</button>
+        <h3 id="interaction-modal-title" class="shared-plot-modal-title" data-i18n="interactionPlotTitle">Interaction plot</h3>
+        <button id="btn-close-interaction-modal" class="btn-outline btn-chart-close" type="button" data-i18n="close">Close</button>
       </div>
       <canvas id="interaction-modal-canvas"></canvas>
     </div>

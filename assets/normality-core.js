@@ -9,28 +9,36 @@
     return sorted[mid];
   }
 
-  function sampleSkewness(values, m, s) {
+  // Skewness g1 = m3 / m2^1.5 and Fisher kurtosis g2 = m4 / m2^2 - 3 from the central moments of the
+  // sample (population moments, no small-sample correction): the defaults of scipy.stats skew and kurtosis,
+  // which the articles use (MNIST article, Table A.3; mnist-learning-playground distribution_analysis.py).
+  function centralMoments(values) {
     var n = Array.isArray(values) ? values.length : 0;
-    if (n < 3 || !Number.isFinite(s) || s <= 0) return 0;
-    var acc = 0;
-    for (var i = 0; i < n; i += 1) {
-      var z = (values[i] - m) / s;
-      acc += z * z * z;
+    if (!n) return null;
+    var m = 0;
+    for (var i = 0; i < n; i += 1) m += values[i];
+    m /= n;
+    var m2 = 0, m3 = 0, m4 = 0;
+    for (var j = 0; j < n; j += 1) {
+      var d = values[j] - m;
+      var d2 = d * d;
+      m2 += d2;
+      m3 += d2 * d;
+      m4 += d2 * d2;
     }
-    return (n / ((n - 1) * (n - 2))) * acc;
+    return { n: n, m2: m2 / n, m3: m3 / n, m4: m4 / n };
   }
 
-  function sampleKurtosisFisher(values, m, s) {
-    var n = Array.isArray(values) ? values.length : 0;
-    if (n < 4 || !Number.isFinite(s) || s <= 0) return 0;
-    var acc4 = 0;
-    for (var i = 0; i < n; i += 1) {
-      var z = (values[i] - m) / s;
-      acc4 += z * z * z * z;
-    }
-    var term1 = (n * (n + 1) * acc4) / ((n - 1) * (n - 2) * (n - 3));
-    var term2 = (3 * (n - 1) * (n - 1)) / ((n - 2) * (n - 3));
-    return term1 - term2;
+  function sampleSkewness(values) {
+    var c = centralMoments(values);
+    if (!c || c.n < 3 || !(c.m2 > 0)) return 0;
+    return c.m3 / Math.pow(c.m2, 1.5);
+  }
+
+  function sampleKurtosisFisher(values) {
+    var c = centralMoments(values);
+    if (!c || c.n < 4 || !(c.m2 > 0)) return 0;
+    return c.m4 / (c.m2 * c.m2) - 3;
   }
 
   function escapeHtml(text) {
@@ -104,8 +112,6 @@
     }
 
     var medianFn = typeof options.medianFn === 'function' ? options.medianFn : median;
-    var skewnessFn = typeof options.skewnessFn === 'function' ? options.skewnessFn : sampleSkewness;
-    var kurtosisFn = typeof options.kurtosisFn === 'function' ? options.kurtosisFn : sampleKurtosisFisher;
 
     var rows = selectedModels.map(function (model) {
       var vals = Array.isArray(dataByModel[model]) ? dataByModel[model] : [];
@@ -114,8 +120,8 @@
       var mean = Number.isFinite(st.mean) ? st.mean : NaN;
       var std = Number.isFinite(st.std) ? st.std : NaN;
       var med = medianFn(vals);
-      var skew = skewnessFn(vals, mean, std);
-      var kurt = kurtosisFn(vals, mean, std);
+      var skew = sampleSkewness(vals);
+      var kurt = sampleKurtosisFisher(vals);
 
       var apiRow = rowsByModel[model] || null;
       var shapiroPRaw = apiRow && Number.isFinite(apiRow.shapiro_p) ? Number(apiRow.shapiro_p) : NaN;
@@ -127,13 +133,20 @@
             ? shapiroPRaw.toExponential(2)
             : shapiroPRaw.toFixed(4))
         : 'n/a';
+      // p-value without ties, two significant figures as in the MNIST article (Table A.3)
+      var noTiesRaw = apiRow && Number.isFinite(apiRow.shapiro_p_without_ties) ? Number(apiRow.shapiro_p_without_ties) : NaN;
+      var shapiroPNoTies = Number.isFinite(noTiesRaw)
+        ? (noTiesRaw < 0.001 ? '&lt;0.001' : noTiesRaw.toPrecision(2))
+        : 'n/a';
       var modelLabel = String(displayNameByModel[model] || model);
       var modelColor = String(colorByModel[model] || '#58a6ff');
 
       // Summary indicators
       var loc = locIndicator(mean, med, std);
       var shape = shapeIndicator(skew, kurt);
-      var sw = swIndicator(shapiroPRaw);
+      // The indicator reads the p-value without ties when it is available: with a discrete metric the ties alone
+      // can make the test reject, and without ties both p-values are the same.
+      var sw = swIndicator(Number.isFinite(noTiesRaw) ? noTiesRaw : shapiroPRaw);
 
       return '<tr>' +
         '<td class="shared-cell-text">' +
@@ -148,6 +161,7 @@
         '<td class="shared-cell-num">' + (Number.isFinite(kurt) ? kurt.toFixed(4) : 'n/a') + '</td>' +
         '<td class="shared-cell-num">' + shapiroW + '</td>' +
         '<td class="shared-cell-num">' + shapiroP + '</td>' +
+        '<td class="shared-cell-num">' + shapiroPNoTies + '</td>' +
         indicatorCell(loc) +
         indicatorCell(shape) +
         indicatorCell(sw) +

@@ -41,3 +41,32 @@ defaults:
       path: "standardizing-comparisons"
     values:
       header_supertitle: MLV Tools
+  - scope:
+      path: "cross-machine"
+    values:
+      header_supertitle: MLV Tools
+
+# Funding block (tool-pages-theme, widgets/widget_funding.html): full on the About page, one line in the footer.
+# Same projects as the funding strip of the README (latex_docs/999_herramientas/franja_financiacion).
+funding:
+  about_path: /about/
+  developed_at: [i3e_umh, arvc]
+  text_en: "This work is part of the project PID2023-149575OB-I00, funded by MICIU/AEI/10.13039/501100011033 and by FEDER, UE. It is also part of the project CIPROM/2024/8, funded by Generalitat Valenciana, Conselleria de Educación, Cultura, Universidades y Empleo (program PROMETEO 2025)."
+  text_es: "Este trabajo forma parte del proyecto PID2023-149575OB-I00, financiado por MICIU/AEI/10.13039/501100011033 y por FEDER, UE, y del proyecto CIPROM/2024/8, financiado por la Generalitat Valenciana, Conselleria de Educación, Cultura, Universidades y Empleo (programa PROMETEO 2025)."
+  projects:
+    - ref: PID2023-149575OB-I00
+      funder_en: MICIU/AEI/10.13039/501100011033 and FEDER, UE
+      funder_es: MICIU/AEI/10.13039/501100011033 y FEDER, UE
+      short: MICIU/AEI · FEDER, UE
+      start: "2024-09"
+      end: "2027-12"
+      color: blue
+      logo: aei_feder
+    - ref: CIPROM/2024/8
+      funder_en: Generalitat Valenciana, PROMETEO 2025
+      funder_es: Generalitat Valenciana, PROMETEO 2025
+      short: Generalitat Valenciana · PROMETEO 2025
+      start: "2025-09"
+      end: "2029-08"
+      color: amber
+      logo: gva

@@ -54,7 +54,18 @@
               '../raw_data/cpc18_mse_data_raw.yaml'
             ],
             scale: 'percent',
-            lowerIsBetter: true
+            lowerIsBetter: true,
+            mcFamily: 'lognormal'
+          },
+          // Fragile configuration of the CPC18 article (Section 3.6, the original protocol, kept as a contrast)
+          mseFragile: {
+            files: [
+              '../raw_data/cpc18_mse_data_raw_fragile.yaml'
+            ],
+            scale: 'percent',
+            lowerIsBetter: true,
+            mcFamily: 'lognormal',
+            contextKey: 'caseContextCpc18Fragile'
           }
         }
       }
@@ -70,7 +81,8 @@
         recall: 'yaml'
       },
       cpc18: {
-        mse: 'yaml'
+        mse: 'yaml',
+        mseFragile: 'yaml'
       }
     },
     selectAllByDefault: true,

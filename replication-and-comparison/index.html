@@ -10,12 +10,12 @@ with_pyodide_runtime: true
 header_title: Replication and Comparison
 header_subtitle: Estimate ranking instability caused by variance overlap
 intro_title: Single-run scores can invert true ranking
-intro_text: Load repeated-run metrics, inspect each model distribution, and quantify how often a lower-mean model beats a higher-mean model in one random draw.
+intro_text: Load repeated-run metrics, inspect the distribution of each model, and estimate the probability that N runs per model, summarized by their best result or by their mean, rank the models in a different order than all their runs do.
 intro_inline_cite: true
 footer_report_enabled: true
 footer_report_label: Report problem
-footer_credits_html: |
-  <p>Author: <a href="https://enheragu.github.io/" target="_blank" rel="noopener noreferrer">Enrique Heredia-Aguado</a></p>
+footer_credits:
+  - role: author
 custom_css:
   - /mlv-tools/assets/tool-core/mlva/comparison-shell.css
   - css/style.css
@@ -49,7 +49,7 @@ custom_js:
               <div class="shared-tabbed-panel">
                 <div class="models-head-row panel-block">
                   <h3 class="models-title-inline shared-card-title"><span id="config-title">Data setup</span> · <span id="models-label">Models</span></h3>
-                  <div class="shared-segmented-group shared-segmented-sm" role="group" aria-label="Model selection actions">
+                  <div class="shared-segmented-group shared-segmented-sm" role="group" aria-label="Model selection actions" data-i18n-aria="modelSelectionAria">
                     <button id="btn-all" class="btn-ghost btn-sm" type="button">Select all</button>
                     <button id="btn-clear" class="btn-ghost btn-sm" type="button">Clear</button>
                   </div>
@@ -65,13 +65,21 @@ custom_js:
                       input_id='mc-trials-input'
                       label_id='mc-trials-label'
                       label_text='Monte Carlo simulations'
-                      min=200 max=300000 step=100 value=6000 delta=500
+                      min=200 max=300000 step=100 value=40000 delta=500
                     %}
                     {% include mlva/widget_stepper_input.html
                       input_id='bs-trials-input'
                       label_id='bs-trials-label'
                       label_text='Bootstrap resamples'
-                      min=200 max=300000 step=100 value=6000 delta=500
+                      min=200 max=300000 step=100 value=40000 delta=500
+                    %}
+                  </div>
+                  <div class="select-row">
+                    {% include mlva/widget_stepper_input.html
+                      input_id='shapiro-ties-input'
+                      label_id='shapiro-ties-label'
+                      label_text='Shapiro–Wilk draws without ties'
+                      min=0 max=20000 step=100 value=200 delta=100
                     %}
                   </div>
                   <button id="run-sim" class="btn-primary btn-block" type="button">Compute results</button>
@@ -91,7 +99,7 @@ custom_js:
     </section>
 
   <section id="variance-decomposition-section" class="panel card prechecks-card widget-box-accent hidden">
-    <h2 id="vardecomp-title" class="shared-intro-title">Variance sources</h2>
+    <h2 id="vardecomp-title" class="shared-intro-title" data-i18n="vardecompTitle">Variance sources</h2>
     <p id="vardecomp-intro" class="results-note"></p>
     <div id="vardecomp-grids" class="vardecomp-grid"></div>
     <div id="vardecomp-slicing" class="vardecomp-slicing"></div>
@@ -140,8 +148,8 @@ custom_js:
   <div id="vardecomp-modal-overlay" class="chart-modal-overlay hidden">
     <div class="chart-modal" onclick="event.stopPropagation()">
       <div class="chart-modal-head">
-        <h3 id="vardecomp-modal-title" class="shared-plot-modal-title">Variance heatmap</h3>
-        <button id="vardecomp-modal-close" class="btn-outline btn-chart-close" type="button">Close</button>
+        <h3 id="vardecomp-modal-title" class="shared-plot-modal-title" data-i18n="vardecompModalTitle">Variance heatmap</h3>
+        <button id="vardecomp-modal-close" class="btn-outline btn-chart-close" type="button" data-i18n="close">Close</button>
       </div>
       <canvas id="vardecomp-modal-canvas"></canvas>
     </div>

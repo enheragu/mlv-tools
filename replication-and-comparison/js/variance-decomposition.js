@@ -16,41 +16,32 @@
   var EVENT = 'replication-comparison:data-update';
   var cache = {};
 
-  var STR = {
-    en: {
-      title: 'Variance sources',
-      intro: 'Each heatmap cell is the error (MSE×100) of one run, at one (initialisation seed, data-order seed) pair. Read the map by eye: horizontal bands mean the initialisation seed drives the spread, vertical bands mean data order does, and a uniform speckle means the two interact. The percentages above each map make that split exact — a two-way variance decomposition that partitions the grid\'s total sum of squares into init (rows), order (columns) and their interaction (the remainder; each cell is deterministic given its seeds, so the remainder is pure interaction, not noise). The three shares sum to 100%; the slicing table below gives the matching magnitudes (σ) in MSE×100.',
-      axisInit: 'init seed', axisOrder: 'data-order seed',
-      expand: 'Expand', modalTitle: 'Variance heatmap',
-      legendLow: 'lower', legendHigh: 'higher',
-      slicingTitle: 'Spread (σ of MSE×100) measured along different slices',
-      thMode: 'Slicing mode',
+  // Texts of this view, from the tool's i18n module (keys vardecomp*): the same object shape as before.
+  function tr(lang) {
+    var api = window.ReplicationComparisonI18n;
+    var c = api && typeof api.getCopy === 'function' ? api.getCopy(lang) : {};
+    var fill = function (template, values) {
+      return String(template || '').replace(/\{(\w+)\}/g, function (_, k) { return values[k] != null ? values[k] : ''; });
+    };
+    return {
+      title: c.vardecompTitle, intro: c.vardecompIntro,
+      axisInit: c.vardecompAxisInit, axisOrder: c.vardecompAxisOrder,
+      expand: c.expand, modalTitle: c.vardecompModalTitle,
+      legendLow: c.vardecompLegendLow, legendHigh: c.vardecompLegendHigh,
+      slicingTitle: c.vardecompSlicingTitle, thMode: c.vardecompThMode,
       modes: {
-        init_only: 'init-only (vary inits, fix order)', order_only: 'order-only (vary orders, fix init)',
-        init_mean: 'init marginal (mean over orders)', order_mean: 'order marginal (mean over inits)',
-        diagonal: 'diagonal (initᵢ with orderᵢ)', full: 'full factorial',
+        init_only: c.vardecompModeInitOnly, order_only: c.vardecompModeOrderOnly,
+        init_mean: c.vardecompModeInitMean, order_mean: c.vardecompModeOrderMean,
+        diagonal: c.vardecompModeDiagonal, full: c.vardecompModeFull,
       },
-      tip: function (i, j, v) { return 'init #' + i + ' · order #' + j + '  —  MSE×100 = ' + v.toFixed(3); },
-      pct: function (d) { return 'init ' + d.init + '% · order ' + d.order + '% · interaction ' + d.interaction + '%'; },
-    },
-    es: {
-      title: 'Fuentes de varianza',
-      intro: 'Cada celda del heatmap es el error (MSE×100) de un run, en un par (semilla de inicialización, semilla de orden de datos). El mapa se lee a ojo: bandas horizontales = domina la inicialización, bandas verticales = domina el orden de datos, y un moteado uniforme = ambas interactúan. Los porcentajes sobre cada mapa hacen ese reparto exacto — una descomposición de varianza de dos vías que parte la suma de cuadrados total de la rejilla en init (filas), order (columnas) y su interacción (el resto; cada celda es determinista dadas sus semillas, así que el resto es interacción pura, no ruido). Las tres fracciones suman 100%; la tabla de slicing de abajo da las magnitudes correspondientes (σ) en MSE×100.',
-      axisInit: 'semilla init', axisOrder: 'semilla de orden',
-      expand: 'Ampliar', modalTitle: 'Heatmap de varianza',
-      legendLow: 'menor', legendHigh: 'mayor',
-      slicingTitle: 'Dispersión (σ de MSE×100) medida en distintos cortes',
-      thMode: 'Modo de corte',
-      modes: {
-        init_only: 'solo-init (varía inits, fija orden)', order_only: 'solo-order (varía órdenes, fija init)',
-        init_mean: 'marginal init (media sobre órdenes)', order_mean: 'marginal order (media sobre inits)',
-        diagonal: 'diagonal (initᵢ con orderᵢ)', full: 'factorial completo',
+      tip: function (i, j, v) { return fill(c.vardecompTip, { i: i, j: j, v: v.toFixed(3) }); },
+      // One decimal, as in the article's table (7.0%, not 7%).
+      pct: function (d) {
+        var one = function (v) { return v == null ? '—' : Number(v).toFixed(1); };
+        return fill(c.vardecompPct, { init: one(d.init), order: one(d.order), interaction: one(d.interaction) });
       },
-      tip: function (i, j, v) { return 'init #' + i + ' · order #' + j + '  —  MSE×100 = ' + v.toFixed(3); },
-      pct: function (d) { return 'init ' + d.init + '% · order ' + d.order + '% · interacción ' + d.interaction + '%'; },
-    },
-  };
-  function tr(lang) { return STR[lang === 'es' ? 'es' : 'en']; }
+    };
+  }
 
   // Theme-coherent perceptual ramp, built from theme tokens (getDataColors):
   // deep blue -> blue -> cyan -> green -> amber. Multi-hue so adjacent values read
@@ -268,7 +259,9 @@
     var preset = snapshot && snapshot.preset;
     var cfg = window.ReplicationComparisonToolConfig;
     var presetCfg = cfg && cfg.presets && preset ? cfg.presets[preset] : null;
-    var url = presetCfg && presetCfg.decomposition;
+    // The metric may carry its own decomposition (the fragile configuration of CPC18); otherwise the preset's.
+    var metricCfg = presetCfg && presetCfg.metrics && snapshot ? presetCfg.metrics[snapshot.metric] : null;
+    var url = (metricCfg && metricCfg.decomposition) || (presetCfg && presetCfg.decomposition);
     if (!url) { if (section) section.classList.add('hidden'); return; }
     var lang = (window.ReplicationComparisonI18n && window.ReplicationComparisonI18n.getLang &&
       window.ReplicationComparisonI18n.getLang()) || 'en';
