@@ -494,7 +494,7 @@
         return {
           model: model,
           label: state.modelDisplayByKey[model] || model,
-          color: state.modelColorByKey[model] || '#58a6ff',
+          color: state.modelColorByKey[model] || '#0171ba',
           best: lower ? st.min : st.max,
           n: st.n || 0,
           mean: st.mean,

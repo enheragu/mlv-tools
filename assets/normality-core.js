@@ -142,7 +142,7 @@
         ? (noTiesRaw < 0.001 ? '&lt;0.001' : noTiesRaw.toPrecision(2))
         : missing;
       var modelLabel = String(displayNameByModel[model] || model);
-      var modelColor = String(colorByModel[model] || '#58a6ff');
+      var modelColor = String(colorByModel[model] || '#0171ba');
 
       // Summary indicators
       var loc = locIndicator(mean, med, std);

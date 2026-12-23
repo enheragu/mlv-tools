@@ -56,10 +56,10 @@
   function buildStops() {
     var dc = {};
     try { if (window.SharedChartLegend && window.SharedChartLegend.getDataColors) dc = window.SharedChartLegend.getDataColors(); } catch (e) { /* ignore */ }
-    var blue = hexToRgb(dc.blue || '#58a6ff');
+    var blue = hexToRgb(dc.blue || '#0171ba');
     var cyan = hexToRgb(dc.cyan || '#56d4dd');
-    var green = hexToRgb(dc.green || '#3fb950');
-    var amber = hexToRgb(dc.yellow || '#d29922');
+    var green = hexToRgb(dc.green || '#78b01c');
+    var amber = hexToRgb(dc.yellow || '#f6ae2d');
     var deep = [Math.round(blue[0] * 0.34), Math.round(blue[1] * 0.36), Math.round(blue[2] * 0.46)];
     return [deep, blue, cyan, lighten(green, 0.12), lighten(amber, 0.22)];
   }

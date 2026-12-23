@@ -9,6 +9,6 @@
 
   <!-- Two survival curves: both start from same point (standardized scale),
        different shapes — blue steeper, green more gradual -->
-  <path d="M 10 12 C 18 12, 24 24, 32 36 C 40 48, 50 54, 54 54" fill="none" stroke="#58a6ff" stroke-width="2.5" stroke-linecap="round"/>
-  <path d="M 10 12 C 22 12, 34 26, 42 38 C 50 50, 54 54, 54 54" fill="none" stroke="#3fb950" stroke-width="2.5" stroke-linecap="round"/>
+  <path d="M 10 12 C 18 12, 24 24, 32 36 C 40 48, 50 54, 54 54" fill="none" stroke="#55aefc" stroke-width="2.5" stroke-linecap="round"/>
+  <path d="M 10 12 C 22 12, 34 26, 42 38 C 50 50, 54 54, 54 54" fill="none" stroke="#a5e059" stroke-width="2.5" stroke-linecap="round"/>
 </svg>

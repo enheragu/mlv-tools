@@ -11,6 +11,7 @@ Versioning note: minor releases mark visible feature jumps; patch releases cover
 maintenance updates, including text and style polish that does not change behavior.
 
 ## [Unreleased]
+- UI: the icons, the cards of the landing page, and the preview images have the same colors as the pages.
 
 ## [1.3.0](https://github.com/enheragu/mlv-tools/releases/tag/v1.3.0) - 2026-12-23
 - Feature: Replication Across Machines, a new tool with the cross-machine studies of both articles (MNIST and CPC18), to check on the per-trial data which results carry over to other hardware and software.

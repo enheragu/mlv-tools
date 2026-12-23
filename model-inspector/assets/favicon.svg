@@ -7,11 +7,11 @@
   </defs>
   <rect x="2" y="2" width="60" height="60" rx="12" fill="url(#bg)" stroke="#30363d"/>
   <!-- Lens circle -->
-  <circle cx="27" cy="27" r="14" fill="none" stroke="#58a6ff" stroke-width="2.5"/>
+  <circle cx="27" cy="27" r="14" fill="none" stroke="#55aefc" stroke-width="2.5"/>
   <!-- Model layer bars inside lens -->
-  <rect x="20" y="20" width="14" height="2.5" rx="1" fill="#3fb950"/>
-  <rect x="22" y="25.5" width="10" height="2.5" rx="1" fill="#3fb950"/>
-  <rect x="20" y="31" width="14" height="2.5" rx="1" fill="#3fb950"/>
+  <rect x="20" y="20" width="14" height="2.5" rx="1" fill="#a5e059"/>
+  <rect x="22" y="25.5" width="10" height="2.5" rx="1" fill="#a5e059"/>
+  <rect x="20" y="31" width="14" height="2.5" rx="1" fill="#a5e059"/>
   <!-- Handle -->
-  <line x1="38" y1="38" x2="52" y2="52" stroke="#58a6ff" stroke-width="3" stroke-linecap="round"/>
+  <line x1="38" y1="38" x2="52" y2="52" stroke="#55aefc" stroke-width="3" stroke-linecap="round"/>
 </svg>
