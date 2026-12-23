@@ -1,37 +1,17 @@
-# Tool Core
+# Tool core
 
-Shared utilities for mlv-tools pages. All tools use `comparison-app-core.js` as the state machine, initialized via a per-tool `bootstrap.js`.
+Code that the tools share. Replication and Comparison, Ablation Tests, and Standardizing Comparisons use all of it. The
+Model & Data Inspector and Replication Across Machines have their own `js/app.js`, and use only the texts, the tabs, and
+the layout.
 
-## Module map
+- `tool-core.js`: reads the data files, and applies the order and the initial selection of the models.
+- `mlva/comparison-app-core.js`: the program of the page (selection, charts, tables, and simulations).
+- `mlva/comparison-i18n-core.js`: common texts, in both languages. Each tool adds its own or replaces them.
+- `mlva/simulation-core.js`, `mlva/pyodide-analysis.js`: the simulations, computed in the browser with Python.
+- `mlva/ui-core.js`: tabs, list of models, and chart cards.
+- `mlva/comparison-shell.css`: layout of the pages.
 
-```
-tool-core.js              StatToolCore      — YAML parsing, order policies, autoselection
-mlva/
-  ui-core.js              StatMlvaUiCore    — tab/checklist renderers
-  simulation-core.js      StatMlvaSimulationCore — API payload + fetch
-  page-shell.js           StatMlvaPageShell — page init (theme, i18n, related-work)
-  comparison-app-core.js  StatMlvaComparisonCore — full state machine, model summary,
-                                                    normality, simulation, decision tree
-  comparison-i18n-core.js StatMlvaComparisonI18nCore — bilingual string factory
-  comparison-shell.css    — layout for comparison tools
-```
+Each of the first three has `js/tool-config.js` (cases, metrics, and order), `js/i18n.js` (its texts), and `js/bootstrap.js` (starts
+the shared program with both). A function goes here only when at least two tools need it.
 
-## Per-tool file structure
-
-```
-<tool-name>/
-  index.html
-  css/style.css
-  js/
-    tool-config.js   — presets, metrics, order/autoselect policies
-    i18n.js          — StatMlvaComparisonI18nCore.create({ overrides })
-    bootstrap.js     — StatMlvaComparisonCore.init({ toolConfig, i18nApi, ... })
-```
-
-No standalone `app.js` — all tools wire through `comparison-app-core.js`.
-
-## Adding shared logic
-
-Add helpers to `tool-core.js` only when at least two tools need the same function. Tool-specific logic stays in the tool's own JS files.
-
-See `docs/projects/MLV_TOOLS_GUIDE.md` for the full reference.
+See `docs/projects/MLV_TOOLS_GUIDE.md` in the workspace for the full reference.

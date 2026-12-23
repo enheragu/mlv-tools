@@ -1,6 +1,6 @@
 {
   "name": "ML Variance Analysis Tools",
-  "short_name": "StatTools",
+  "short_name": "MLV Tools",
   "start_url": "/mlv-tools/",
   "scope": "/mlv-tools/",
   "display": "standalone",

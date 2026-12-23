@@ -351,18 +351,21 @@ def analyze(payload_json_str):
   function _getRuntime(role) {
     if (_runtimes[role]) return _runtimes[role];
     var rt = window.PyodideRuntime.create({
-      id: 'mlva-' + role,
       packages: ['numpy'],
       pythonCode: ANALYSIS_PY,
     });
-    // scipy is used only for the Shapiro-Wilk test of the normality table, which comes from the 'mc' worker. It
-    // starts loading in the background with the page; the first analysis waits for it, so the table never shows
-    // the test as unavailable just because the package had not arrived yet. The 'bs' worker does not load it.
-    rt.scipyReady = role === 'mc'
-      ? rt.ready().then(function () { return rt.loadPackages(['scipy']); }).catch(function () {})
-      : Promise.resolve();
     _runtimes[role] = rt;
     return rt;
+  }
+
+  // Resolves when a worker can compute. scipy is used only for the Shapiro-Wilk test of the normality table, which
+  // comes from the 'mc' worker. The first analysis waits for it, so that the table never shows the test as unavailable
+  // just because the package had not arrived yet; if it does not arrive, the rest is computed without the test.
+  function _prepare(role) {
+    var rt = _getRuntime(role);
+    return rt.ready().then(function () {
+      return role === 'mc' ? rt.loadPackages(['scipy']).catch(function () {}) : null;
+    }).then(function () { return rt; });
   }
 
   // Free the Pyodide workers promptly when the page is hidden or unloaded, and
@@ -379,8 +382,7 @@ def analyze(payload_json_str):
   }
 
   function _dispatch(role, payload) {
-    var rt = _getRuntime(role);
-    return rt.scipyReady.then(function () {
+    return _prepare(role).then(function (rt) {
       return rt.call('analyze', JSON.stringify(payload));
     }).then(function (resultJson) {
       return JSON.parse(resultJson);
@@ -507,8 +509,8 @@ def analyze(payload_json_str):
 
   // Pre-warm both runtimes as soon as the page loads
   function _prewarm() {
-    _getRuntime('mc').ready().catch(function () {});
-    _getRuntime('bs').ready().catch(function () {});
+    _prepare('mc').catch(function () {});
+    _prepare('bs').catch(function () {});
   }
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', _prewarm);

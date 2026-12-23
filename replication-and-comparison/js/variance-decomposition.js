@@ -16,7 +16,7 @@
   var EVENT = 'replication-comparison:data-update';
   var cache = {};
 
-  // Texts of this view, from the tool's i18n module (keys vardecomp*): the same object shape as before.
+  // Texts that this view draws, from the translations of the tool (keys vardecomp*).
   function tr(lang) {
     var api = window.ReplicationComparisonI18n;
     var c = api && typeof api.getCopy === 'function' ? api.getCopy(lang) : {};
@@ -24,10 +24,8 @@
       return String(template || '').replace(/\{(\w+)\}/g, function (_, k) { return values[k] != null ? values[k] : ''; });
     };
     return {
-      title: c.vardecompTitle, intro: c.vardecompIntro,
       axisInit: c.vardecompAxisInit, axisOrder: c.vardecompAxisOrder,
-      expand: c.expand, modalTitle: c.vardecompModalTitle,
-      legendLow: c.vardecompLegendLow, legendHigh: c.vardecompLegendHigh,
+      expand: c.expand,
       slicingTitle: c.vardecompSlicingTitle, thMode: c.vardecompThMode,
       modes: {
         init_only: c.vardecompModeInitOnly, order_only: c.vardecompModeOrderOnly,
@@ -65,7 +63,7 @@
     var deep = [Math.round(blue[0] * 0.34), Math.round(blue[1] * 0.36), Math.round(blue[2] * 0.46)];
     return [deep, blue, cyan, lighten(green, 0.12), lighten(amber, 0.22)];
   }
-  var STOPS = buildStops();
+  var STOPS = buildStops();   // written again on each render: the data colours change with the theme
   function gradientCss() {
     var parts = [];
     for (var i = 0; i < STOPS.length; i++) {
@@ -94,29 +92,38 @@
     return '#9aa4b2';
   }
 
-  function drawHeatmap(canvas, grid, lang, sizeW, sizeH) {
-    var t = tr(lang), n = grid.length;
-    var flat = [];
-    for (var r = 0; r < n; r++) for (var c = 0; c < grid[r].length; c++) flat.push(grid[r][c]);
-    flat.sort(function (x, y) { return x - y; });
+  // The ramp goes from percentile 2 to percentile 98, so that a few extreme runs do not flatten the rest.
+  function colorRange(grid) {
+    var flat = [].concat.apply([], grid).sort(function (x, y) { return x - y; });
     var lo = percentile(flat, 0.02), hi = percentile(flat, 0.98);
-    if (hi <= lo) hi = lo + 1e-9;
+    return { lo: lo, hi: hi <= lo ? lo + 1e-9 : hi };
+  }
 
-    var dpr = window.devicePixelRatio || 1, W, H;
-    if (sizeW) { W = sizeW; H = sizeH || sizeW; }
-    else {
-      var wrap = canvas.parentElement;
-      var pw = (wrap && wrap.clientWidth) || canvas.clientWidth || 200;
-      var ph = (wrap && wrap.clientHeight) || 180;
-      W = H = Math.max(120, Math.floor(Math.min(pw, ph)));  // square, fits the card height
-    }
+  // Colour key: the ends of the ramp are "or beyond", because the extreme runs share their colour.
+  function fillKey(root, grid) {
+    var range = colorRange(grid);
+    root.innerHTML = '<span>≤ ' + range.lo.toFixed(2) + '</span><span class="vardecomp-keybar"></span><span>≥ ' + range.hi.toFixed(2) + '</span>';
+    root.querySelector('.vardecomp-keybar').style.background = gradientCss();
+  }
+
+  // Without a size, as large as its card allows.
+  function drawHeatmap(canvas, grid, lang, size) {
+    var t = tr(lang), n = grid.length;
+    var range = colorRange(grid), lo = range.lo, hi = range.hi;
+
+    var dpr = window.devicePixelRatio || 1;
+    var wrap = canvas.parentElement;
+    var W = size || Math.max(120, Math.min(wrap.clientWidth, wrap.clientHeight));
+    var H = W;
     canvas.width = Math.floor(W * dpr); canvas.height = Math.floor(H * dpr);
     canvas.style.width = W + 'px'; canvas.style.height = H + 'px';
     var ctx = canvas.getContext('2d');
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, W, H);
 
-    var ML = 30, MB = 20, MT = 4, MR = 6;
+    // Room for the labels, which are larger in the window.
+    var font = W > 260 ? 12 : 10;
+    var ML = 3 * font, MB = 2 * font, MT = 4, MR = 6;
     var px = ML, py = MT, pw = W - ML - MR, ph = H - MT - MB;
     var cw = pw / n, ch = ph / n;
     for (var i = 0; i < n; i++) {
@@ -128,17 +135,18 @@
     var col = themeText();
     ctx.strokeStyle = col; ctx.globalAlpha = 0.45; ctx.lineWidth = 1;
     ctx.strokeRect(px, py, pw, ph);
-    ctx.globalAlpha = 1; ctx.fillStyle = col; ctx.font = '10px sans-serif';
+    ctx.globalAlpha = 1; ctx.fillStyle = col; ctx.font = font + 'px ' + getComputedStyle(document.body).fontFamily;
     ctx.textAlign = 'center';
-    ctx.fillText('1', px + cw / 2, py + ph + 10);
-    ctx.fillText(String(n), px + pw - cw / 2, py + ph + 10);
+    ctx.fillText('1', px + cw / 2, py + ph + font);
+    ctx.fillText(String(n), px + pw - cw / 2, py + ph + font);
     ctx.fillText(t.axisOrder + ' →', px + pw / 2, H - 2);
     ctx.textAlign = 'right';
     ctx.fillText('1', px - 3, py + ch);
     ctx.fillText(String(n), px - 3, py + ph);
     ctx.save();
-    ctx.translate(8, py + ph / 2); ctx.rotate(-Math.PI / 2);
-    ctx.textAlign = 'center'; ctx.fillText(t.axisInit + ' →', 0, 0);
+    ctx.translate(0.8 * font, py + ph / 2); ctx.rotate(-Math.PI / 2);
+    // Written from bottom to top, while the seeds grow downwards: the arrow goes first to point their way.
+    ctx.textAlign = 'center'; ctx.fillText('← ' + t.axisInit, 0, 0);
     ctx.restore();
 
     canvas._hm = { grid: grid, px: px, py: py, cw: cw, ch: ch, n: n };
@@ -167,58 +175,51 @@
 
   function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
 
+  var opened = null;   // model shown in the window
+
   function openModal(model, grid, dec, lang) {
     var t = tr(lang);
+    opened = model;
     document.getElementById('vardecomp-modal-title').textContent = model + ' — ' + t.pct(dec);
     var overlay = document.getElementById('vardecomp-modal-overlay');
     overlay.classList.remove('hidden');
     var c = document.getElementById('vardecomp-modal-canvas');
-    // Fill the whole modal content area (width x height) so the heatmap covers it.
-    var modal = overlay.querySelector('.chart-modal');
-    var head = overlay.querySelector('.chart-modal-head');
-    var cs = window.getComputedStyle(modal);
-    var cw = modal.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
-    var ch = modal.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom) - (head ? head.offsetHeight : 40) - 6;
-    var s = Math.max(240, Math.floor(Math.min(cw, ch)));  // square, centred (the grid is 35x35)
-    drawHeatmap(c, grid, lang, s);
+    fillKey(document.getElementById('vardecomp-modal-key'), grid);
+    c.style.width = c.style.height = '';   // the size of the stylesheet, which depends on the window
+    drawHeatmap(c, grid, lang, c.clientWidth);
     attachTooltip(c, lang);
   }
-  function closeModal() { var o = document.getElementById('vardecomp-modal-overlay'); if (o) o.classList.add('hidden'); }
+  function closeModal() {
+    opened = null;
+    document.getElementById('vardecomp-modal-overlay').classList.add('hidden');
+  }
 
   function buildCard(model, grid, dec, lang) {
     var t = tr(lang);
-    var card = el('section', 'panel panel-chart card shared-plot-card vardecomp-mini');
-    var head = el('div', 'card-headline shared-plot-headline');
-    head.appendChild(el('h3', 'shared-plot-title shared-plot-title--sm', model));
-    var btn = el('button', 'btn-outline btn-chart-expand', t.expand);
-    btn.type = 'button';
-    btn.addEventListener('click', function () { openModal(model, grid, dec, lang); });
-    head.appendChild(btn);
-    card.appendChild(head);
-    card.appendChild(el('div', 'vardecomp-pct', t.pct(dec)));
-    var wrap = el('div', 'chart-wrap chart-wrap--mini');
-    var canvas = el('canvas', 'shared-plot-canvas');
-    canvas.title = t.expand;
-    canvas.addEventListener('click', function () { openModal(model, grid, dec, lang); });
-    wrap.appendChild(canvas);
-    card.appendChild(wrap);
-    var leg = el('div', 'vardecomp-key');
-    leg.innerHTML = '<span>' + t.legendLow + '</span><span class="vardecomp-keybar"></span><span>' + t.legendHigh + '</span>';
-    var bar = leg.querySelector('.vardecomp-keybar');
-    if (bar) bar.style.background = gradientCss();
-    card.appendChild(leg);
-    card._draw = function () { drawHeatmap(canvas, grid, lang); attachTooltip(canvas, lang); };
-    return card;
+    var card = window.StatMlvaUiCore.createPlotCard({
+      title: model,
+      isName: true,
+      className: 'vardecomp-mini',
+      expandLabel: t.expand,
+      onExpand: function () { openModal(model, grid, dec, lang); },
+    });
+    var pct = el('div', 'vardecomp-pct');
+    t.pct(dec).split(' · ').forEach(function (part) { pct.appendChild(el('span', '', part)); });
+    card.headline.after(pct);
+    var key = el('div', 'vardecomp-key');
+    fillKey(key, grid);
+    card.root.append(key);
+    return {
+      root: card.root,
+      draw: function () { drawHeatmap(card.canvas, grid, lang); attachTooltip(card.canvas, lang); },
+    };
   }
-
-  function setText(id, v) { var e = document.getElementById(id); if (e && v != null) e.textContent = v; }
 
   function render(data, lang, selected) {
     var t = tr(lang);
     var section = document.getElementById('variance-decomposition-section');
     if (!section || !data) return;
-    setText('vardecomp-title', t.title);
-    setText('vardecomp-intro', t.intro);
+    STOPS = buildStops();
 
     var models = (data.models || []).filter(function (m) {
       return (!selected || !selected.length || selected.indexOf(m) !== -1) && (data.grids || {})[m];
@@ -229,14 +230,14 @@
     var cards = [];
     models.forEach(function (m) {
       var card = buildCard(m, data.grids[m], (data.decomposition || {})[m] || {}, lang);
-      grids.appendChild(card); cards.push(card);
+      grids.appendChild(card.root); cards.push(card);
     });
-    cards.forEach(function (c) { c._draw(); });
+    cards.forEach(function (card) { card.draw(); });
 
     var modeKeys = ['init_only', 'order_only', 'init_mean', 'order_mean', 'diagonal', 'full'];
-    var html = '<p class="results-note">' + t.slicingTitle + '</p>' +
-      '<div class="results-table-wrap shared-results-table-wrap">' +
-      '<table class="results-table shared-results-table shared-results-table--num shared-results-table--head-center shared-results-table--zebra shared-results-table--hover">' +
+    var html = '<p class="shared-text-body">' + t.slicingTitle + '</p>' +
+      '<div class="shared-results-table-wrap">' +
+      '<table class="shared-results-table shared-results-table--num shared-results-table--head-center shared-results-table--zebra shared-results-table--hover">' +
       '<thead><tr><th scope="col">' + t.thMode + '</th>';
     models.forEach(function (m) { html += '<th scope="col">' + m + '</th>'; });
     html += '</tr></thead><tbody>';
@@ -252,6 +253,7 @@
     document.getElementById('vardecomp-slicing').innerHTML = html;
 
     section.classList.remove('hidden');
+    if (opened) openModal(opened, data.grids[opened], (data.decomposition || {})[opened] || {}, lang);
   }
 
   function onUpdate(snapshot) {
@@ -272,8 +274,5 @@
   }
 
   document.addEventListener(EVENT, function (ev) { onUpdate(ev.detail); });
-  document.addEventListener('click', function (ev) {
-    if (ev.target && (ev.target.id === 'vardecomp-modal-close' || ev.target.id === 'vardecomp-modal-overlay')) closeModal();
-  });
-  document.addEventListener('keydown', function (ev) { if (ev.key === 'Escape') closeModal(); });
+  document.getElementById('vardecomp-modal-close').addEventListener('click', closeModal);
 })();

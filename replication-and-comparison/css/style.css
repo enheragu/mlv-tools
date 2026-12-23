@@ -1,81 +1,4 @@
-/* Tool-specific styles only — everything shared with the MLVA core lives in
-   assets/tool-core/mlva/comparison-shell.css (deduplicated 2026-07). */
-#distribution-chart {
-  display: block;
-  width: 100%;
-  cursor: default;
-}
-
-/* .chart-modal core now provided by shared app-shell.css */
-#distribution-chart-modal {
-  height: auto !important;
-  flex: 1 1 auto;
-  min-height: 0;
-  border-radius: 10px;
-}
-
-.summary-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 1rem;
-}
-
-.results-controls {
-  display: grid;
-  grid-template-columns: minmax(220px, 1fr) minmax(220px, 1fr) auto;
-  gap: .7rem;
-  align-items: end;
-}
-
-.result-run-row {
-  margin-top: 0;
-}
-
-.normality-flag {
-  display: inline-flex;
-  align-items: center;
-  border-radius: 999px;
-  padding: .1rem .45rem;
-  font-size: var(--txt-md);
-  font-weight: var(--txt-w-semibold, 600);
-}
-
-.normality-flag.ok {
-  color: var(--clr-status-success);
-  background: color-mix(in oklab, var(--clr-status-success) 16%, transparent);
-}
-
-.normality-flag.warn {
-  color: var(--clr-danger);
-  background: color-mix(in oklab, var(--clr-danger) 14%, transparent);
-}
-
-@media (max-width: 56.25em) {
-  .summary-grid,
-  .select-row {
-    grid-template-columns: 1fr;
-  }
-
-  .results-controls {
-    grid-template-columns: 1fr;
-  }
-
-  .models-head-row {
-    flex-direction: column;
-    align-items: stretch;
-  }
-
-  .checkbox-wrapper--models {
-    flex: initial;
-    max-height: 280px;
-    min-height: 220px;
-  }
-
-  #distribution-chart {
-    min-height: 380px;
-  }
-}
-
+/* Only what this page adds to assets/tool-core/mlva/comparison-shell.css. */
 /* ---- Variance sources (init x order): mirrors the ablation seed-percentile pattern ---- */
 .vardecomp-grid {
   display: grid;
@@ -89,25 +12,22 @@
 .vardecomp-mini {
   min-height: 0;
 }
-.vardecomp-mini .chart-wrap--mini {
+.vardecomp-mini .chart-wrap {
   min-height: 180px;
-  flex: 1 1 auto;
   display: flex;
   align-items: center;
   justify-content: center;
 }
-.vardecomp-mini .shared-plot-title--sm {
-  font-size: var(--txt-xs);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.vardecomp-mini .shared-plot-canvas {
-  cursor: pointer;
+/* The script draws the heatmap with the size of its cells, and the box follows it. */
+.vardecomp-mini .chart-wrap > canvas {
+  position: static;
 }
 .vardecomp-pct {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 .7rem;
   font-size: var(--txt-xs);
-  opacity: 0.75;
+  color: var(--clr-muted);
   margin: 0.1rem 0 0.35rem;
 }
 .vardecomp-key {
@@ -117,14 +37,12 @@
   gap: 0.4rem;
   margin-top: 0.4rem;
   font-size: var(--txt-xs);
-  opacity: 0.7;
+  color: var(--clr-muted);
 }
 .vardecomp-keybar {
   flex: 0 0 64px;
   height: 8px;
   border-radius: 4px;
-  /* fallback; the real ramp (theme tokens) is set in JS from the same STOPS */
-  background: linear-gradient(90deg, rgb(30, 60, 117) 0%, #58a6ff 25%, rgb(86, 212, 221) 50%, rgb(86, 193, 101) 75%, rgb(220, 175, 83) 100%);
 }
 .vardecomp-slicing {
   margin-top: 1rem;
@@ -142,8 +60,13 @@
   border-radius: 5px;
   white-space: nowrap;
 }
-#vardecomp-modal-canvas {
-  display: block;
-  margin: 0 auto;
-  align-self: center;
+.vardecomp-modal-body {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+/* Square, as large as fits with the title and the key. The script draws it at this size. */
+.vardecomp-modal-body canvas {
+  width: min(100%, 94vh - 8.5rem);
+  aspect-ratio: 1;
 }

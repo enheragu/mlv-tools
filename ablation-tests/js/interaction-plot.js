@@ -1,43 +1,31 @@
-// ANOVA Interaction Plot for ablation-tests
-// Shows mean metric per factor level, with lines grouped by the other factor.
-// Non-parallel lines indicate significant interaction effects.
+// Interaction plots of the ablation: the mean of the metric for each level of a factor, with one line per level of
+// another. There is one per ordered pair of factors, and lines that are not parallel mean that the factors interact.
 
 (function () {
   'use strict';
 
-  var interactionCharts = {};
-  var modalChart = null;
+  var charts = [];
+  var chartWindow = window.SharedChartInteractions.createWindow('chart-modal-overlay');
 
-  function destroyChart(key) {
-    if (interactionCharts[key]) {
-      var canvas = interactionCharts[key].canvas;
-      if (canvas && window.SharedChartInteractions) window.SharedChartInteractions.detach(canvas);
-      interactionCharts[key].destroy();
-      interactionCharts[key] = null;
-    }
+  function getCopy() {
+    return window.AblationTestsI18n.getCopy();
   }
 
-  function destroyAll() {
-    Object.keys(interactionCharts).forEach(destroyChart);
-    interactionCharts = {};
+  function factorName(field) {
+    return window.StatMlvaComparisonI18nCore.factorLabel(getCopy(), field);
   }
 
-  // Get i18n copy
-  function getI18n() {
-    if (window.AblationTestsI18n && typeof window.AblationTestsI18n.getCopy === 'function') {
-      return window.AblationTestsI18n.getCopy(window.AblationTestsI18n.getLang());
-    }
-    return {};
+  function plotTitle(plot) {
+    return factorName(plot.lineFactor) + ' vs. ' + factorName(plot.xFactor);
   }
 
   // Build interaction data: for factors [A, B], compute mean(metric) for each (A_level, B_level)
   function buildInteractionData(snapshot) {
-    var conditionMeta = snapshot.conditionMeta;
-    if (!conditionMeta || !conditionMeta.factor_order || conditionMeta.factor_order.length < 2) return [];
-    var factors = conditionMeta.factor_order;
-    var modelFactors = conditionMeta.model_factors || {};
-    var dataByModel = snapshot.dataByModel || {};
-    var selected = snapshot.selected || [];
+    if (!snapshot.conditionMeta) return [];   // the data have not arrived yet
+    var factors = snapshot.conditionMeta.factor_order;
+    var modelFactors = snapshot.conditionMeta.model_factors;
+    var dataByModel = snapshot.dataByModel;
+    var selected = snapshot.selected;
 
     // Collect all unique values per factor
     var factorLevels = {};
@@ -119,196 +107,68 @@
     return plots;
   }
 
-  function renderInteractionPlots(snapshot) {
-    var plots = buildInteractionData(snapshot);
-    var block = document.getElementById('interaction-plot-block');
-    var container = document.getElementById('interaction-plot-container');
-    if (!block || !container) return;
-    if (!plots.length) {
-      block.classList.add('hidden');
-      return;
-    }
-
-    destroyAll();
-    container.innerHTML = '';
-
-    // Apply i18n to section heading
-    var copy = getI18n();
-    var titleEl = document.getElementById('interaction-plot-title');
-    var noteEl = document.getElementById('interaction-plot-note');
-    if (titleEl && copy.interactionPlotTitle) titleEl.textContent = copy.interactionPlotTitle;
-    if (noteEl && copy.interactionPlotNote) noteEl.textContent = copy.interactionPlotNote;
-
-    var cL = window.SharedChartLegend;
-    var palette = (cL && cL.getDataPalette) ? cL.getDataPalette() : null;
-    var defaultColors = ['#0171ba', '#78b01c', '#f6ae2d', '#f23535', '#a66497', '#769393'];   // GUI palette order
-
-    var factorName = function (field) {
-      var core = window.StatMlvaComparisonI18nCore;
-      return core && core.factorLabel ? core.factorLabel(copy, field) : String(field).replace(/_/g, ' ');
-    };
-    var meanAxis = copy.interactionMeanAxis || 'Mean metric';
-
-    plots.forEach(function (plot, pi) {
-      var canvasId = 'interaction-chart-' + pi;
-      var btnId = 'btn-expand-interaction-' + pi;
-      var plotTitle = factorName(plot.lineFactor) + ' vs. ' + factorName(plot.xFactor);
-      var wrap = document.createElement('section');
-      wrap.className = 'panel panel-chart card shared-plot-card';
-      wrap.innerHTML =
-        '<div class="card-headline shared-plot-headline">' +
-        '<h3 class="shared-plot-title">' + escapeHtml(plotTitle) + '</h3>' +
-        '<button id="' + btnId + '" class="btn-outline btn-chart-expand" type="button">' + escapeHtml(copy.expand || 'Expand') + '</button>' +
-        '</div>' +
-        '<div class="chart-wrap"><canvas id="' + canvasId + '" class="shared-plot-canvas"></canvas></div>';
-      container.appendChild(wrap);
-
-      var canvas = document.getElementById(canvasId);
-      if (!canvas) return;
-
-      var datasets = plot.lineLevels.map(function (ll, li) {
-        var color = palette ? palette[li % palette.length] : defaultColors[li % defaultColors.length];
-        return {
-          label: plot.lineFactor + ' = ' + ll,
-          data: plot.xLevels.map(function (xl) {
-            var v = plot.meanGrid[ll][xl];
-            return v !== null ? +v.toFixed(6) : null;
-          }),
-          borderColor: color,
-          backgroundColor: (window.SharedChartLegend && window.SharedChartLegend.withAlpha) ? window.SharedChartLegend.withAlpha(color, 0.40) : color,
-          fill: false,
-          tension: 0.15,
-          pointRadius: 4,
-          pointHoverRadius: 6,
-          borderWidth: 2,
-        };
-      });
-
-      var allVals = datasets.flatMap(function (ds) { return ds.data; }).filter(function (v) { return v !== null && Number.isFinite(v); });
-      var yMin = allVals.length ? Math.floor(Math.min.apply(null, allVals) * 1000) / 1000 : 0;
-      var yMax = allVals.length ? Math.ceil(Math.max.apply(null, allVals) * 1000) / 1000 : 1;
-      var yPadding = (yMax - yMin) * 0.1 || 0.01;
-      yMin = +(yMin - yPadding).toFixed(6);
-      yMax = +(yMax + yPadding).toFixed(6);
-
-      var options = cL ? cL.buildChartOptions({
-        responsive: true, maintainAspectRatio: false,
-        scales: {
-          x: cL.buildCategoryScale(factorName(plot.xFactor)),
-          y: cL.buildLinearScale(meanAxis, yMin, yMax),
-        },
-        plugins: {
-          legend: cL.createLegendOptions({ position: 'top' }),
-          title: { display: false },
-        },
-      }) : {
-        responsive: true, maintainAspectRatio: false,
-        scales: {
-          x: { title: { display: true, text: factorName(plot.xFactor) } },
-          y: { title: { display: true, text: meanAxis }, min: yMin, max: yMax },
-        },
+  function createChart(canvas, plot) {
+    var legend = window.SharedChartLegend;
+    var palette = legend.getDataPalette();
+    var datasets = plot.lineLevels.map(function (level, index) {
+      var color = palette[index % palette.length];
+      return {
+        label: factorName(plot.lineFactor) + ' = ' + level,
+        data: plot.xLevels.map(function (xLevel) {
+          var value = plot.meanGrid[level][xLevel];
+          return value === null ? null : +value.toFixed(6);
+        }),
+        borderColor: color,
+        backgroundColor: legend.withAlpha(color, 0.4),
+        pointRadius: 4,
+        pointHoverRadius: 6,
+        borderWidth: 2,
       };
+    });
 
-      interactionCharts[canvasId] = new Chart(canvas.getContext('2d'), {
-        type: 'line',
-        data: { labels: plot.xLevels, datasets: datasets },
-        options: options
+    var values = datasets.flatMap(function (dataset) { return dataset.data; }).filter(Number.isFinite);
+    var yMin = values.length ? Math.floor(Math.min.apply(null, values) * 1000) / 1000 : 0;
+    var yMax = values.length ? Math.ceil(Math.max.apply(null, values) * 1000) / 1000 : 1;
+    var margin = (yMax - yMin) * 0.1 || 0.01;
+
+    return new Chart(canvas, {
+      type: 'line',
+      data: { labels: plot.xLevels, datasets: datasets },
+      options: legend.buildChartOptions({
+        scales: {
+          x: legend.buildCategoryScale(factorName(plot.xFactor)),
+          y: legend.buildLinearScale(getCopy().interactionMeanAxis, +(yMin - margin).toFixed(6), +(yMax + margin).toFixed(6)),
+        },
+        plugins: { legend: legend.createLegendOptions() },
+      }),
+    });
+  }
+
+  function render(snapshot) {
+    var plots = buildInteractionData(snapshot);
+    var container = document.getElementById('interaction-plot-container');
+    document.getElementById('interaction-plot-block').classList.toggle('hidden', !plots.length);
+
+    charts.forEach(function (chart) { chart.destroy(); });
+    container.replaceChildren();
+    charts = plots.map(function (plot) {
+      var card = window.StatMlvaUiCore.createPlotCard({
+        title: plotTitle(plot),
+        expandLabel: getCopy().expand,
+        onExpand: function () {
+          chartWindow.open({
+            title: function () { return plotTitle(plot); },
+            draw: function (canvas) { return createChart(canvas, plot); },
+            zoom: 'y',
+          });
+        },
       });
-
-      if (window.SharedChartInteractions) {
-        window.SharedChartInteractions.attach({
-          canvas: canvas,
-          getChart: function () { return interactionCharts[canvasId]; },
-          defaults: { yMin: yMin, yMax: yMax, mode: 'y' },
-          readonly: true
-        });
-      }
-
-      // Expand button
-      var btn = document.getElementById(btnId);
-      if (btn) {
-        btn.addEventListener('click', (function (cid, title) {
-          return function () { openInteractionModal(cid, title); };
-        })(canvasId, plotTitle));
-      }
-    });
-
-    block.classList.remove('hidden');
-    // Also show results section
-    var resultsSection = document.getElementById('results-section');
-    var resultsBlock = document.getElementById('results-output-block');
-    if (resultsSection) resultsSection.classList.remove('hidden');
-    if (resultsBlock) resultsBlock.classList.remove('hidden');
-  }
-
-  function escapeHtml(text) {
-    var div = document.createElement('div');
-    div.textContent = text;
-    return div.innerHTML;
-  }
-
-  // Modal
-  var modalOverlay = null;
-  var modalCanvas = null;
-  var modalTitle = null;
-
-  function initModal() {
-    modalOverlay = document.getElementById('interaction-modal-overlay');
-    modalCanvas = document.getElementById('interaction-modal-canvas');
-    modalTitle = document.getElementById('interaction-modal-title');
-    if (!modalOverlay) return;
-    modalOverlay.addEventListener('click', function (e) {
-      if (e.target === modalOverlay) closeInteractionModal();
-    });
-    var closeBtn = document.getElementById('btn-close-interaction-modal');
-    if (closeBtn) closeBtn.addEventListener('click', closeInteractionModal);
-    document.addEventListener('keydown', function (e) {
-      if (e.key === 'Escape' && modalOverlay && !modalOverlay.classList.contains('hidden')) closeInteractionModal();
+      container.append(card.root);
+      var chart = createChart(card.canvas, plot);
+      window.SharedChartLegend.renderLegend(card.legend, chart);
+      return chart;
     });
   }
 
-  function closeInteractionModal() {
-    if (!modalOverlay) return;
-    modalOverlay.classList.add('hidden');
-    document.body.style.overflow = '';
-    if (modalCanvas && window.SharedChartInteractions) window.SharedChartInteractions.detach(modalCanvas);
-    if (modalChart) { modalChart.destroy(); modalChart = null; }
-  }
-
-  function openInteractionModal(chartId, title) {
-    var srcChart = interactionCharts[chartId];
-    if (!srcChart || !modalOverlay || !modalCanvas) return;
-    closeInteractionModal();
-    if (modalTitle) modalTitle.textContent = title;
-    modalOverlay.classList.remove('hidden');
-    document.body.style.overflow = 'hidden';
-    var srcConfig = srcChart.config;
-    var clonedOptions = JSON.parse(JSON.stringify(srcConfig.options));
-    clonedOptions.maintainAspectRatio = false;
-    modalChart = new Chart(modalCanvas.getContext('2d'), {
-      type: srcConfig.type,
-      data: {
-        labels: srcConfig.data.labels.slice(),
-        datasets: srcConfig.data.datasets.map(function (ds) {
-          return Object.assign({}, ds, { data: ds.data.slice() });
-        })
-      },
-      options: clonedOptions
-    });
-    if (window.SharedChartInteractions) {
-      window.SharedChartInteractions.attach({
-        canvas: modalCanvas,
-        getChart: function () { return modalChart; },
-        defaults: { mode: 'y' }
-      });
-    }
-  }
-
-  // Listen for data updates
-  document.addEventListener('ablation-tests:data-update', function (e) {
-    renderInteractionPlots(e.detail);
-  });
-
-  // Init modal on DOMContentLoaded
-  document.addEventListener('DOMContentLoaded', initModal);
+  document.addEventListener('ablation-tests:data-update', function (event) { render(event.detail); });
 })();

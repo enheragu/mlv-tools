@@ -83,7 +83,7 @@
   }
 
   function indicatorCell(ind) {
-    return '<td class="shared-cell-num normality-indicator ' + ind.cls + '">' + ind.label + '</td>';
+    return '<td class="shared-cell-center normality-indicator ' + ind.cls + '">' + ind.label + '</td>';
   }
 
   function renderTable(options) {
@@ -98,6 +98,9 @@
     var formatMetric = typeof options.formatMetric === 'function'
       ? options.formatMetric
       : function (value) { return Number(value).toFixed(4); };
+
+    // Shapiro-Wilk comes from the computation: until it ends, its cells wait instead of saying that there is no value.
+    var missing = options.pending ? '\u2026' : 'n/a';
 
     if (!selectedModels.length) {
       tbody.innerHTML = '';
@@ -127,17 +130,17 @@
       var shapiroPRaw = apiRow && Number.isFinite(apiRow.shapiro_p) ? Number(apiRow.shapiro_p) : NaN;
       var shapiroW = apiRow && Number.isFinite(apiRow.shapiro_w)
         ? Number(apiRow.shapiro_w).toFixed(4)
-        : 'n/a';
+        : missing;
       var shapiroP = Number.isFinite(shapiroPRaw)
         ? (shapiroPRaw < 0.0001
             ? shapiroPRaw.toExponential(2)
             : shapiroPRaw.toFixed(4))
-        : 'n/a';
+        : missing;
       // p-value without ties, two significant figures as in the MNIST article (Table A.3)
       var noTiesRaw = apiRow && Number.isFinite(apiRow.shapiro_p_without_ties) ? Number(apiRow.shapiro_p_without_ties) : NaN;
       var shapiroPNoTies = Number.isFinite(noTiesRaw)
         ? (noTiesRaw < 0.001 ? '&lt;0.001' : noTiesRaw.toPrecision(2))
-        : 'n/a';
+        : missing;
       var modelLabel = String(displayNameByModel[model] || model);
       var modelColor = String(colorByModel[model] || '#58a6ff');
 
@@ -147,6 +150,7 @@
       // The indicator reads the p-value without ties when it is available: with a discrete metric the ties alone
       // can make the test reject, and without ties both p-values are the same.
       var sw = swIndicator(Number.isFinite(noTiesRaw) ? noTiesRaw : shapiroPRaw);
+      if (options.pending && sw.cls === 'normality-na') sw.label = missing;
 
       return '<tr>' +
         '<td class="shared-cell-text">' +

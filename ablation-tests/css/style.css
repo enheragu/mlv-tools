@@ -1,4 +1,155 @@
-/* Seed percentile grid */
+/* ===== Decision path trees ===== */
+.decision-tree-canvas {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: .75rem;
+  margin-bottom: 1rem;
+}
+
+.decision-best-chip {
+  justify-self: start;
+  max-width: 100%;
+  margin: 0;
+  padding: .36rem .8rem;
+  border: 1px solid color-mix(in oklab, var(--clr-primary) 48%, var(--clr-border));
+  border-radius: 1.1rem;
+  color: var(--clr-text);
+  font-size: var(--txt-sm-plus);
+}
+
+.decision-summary {
+  justify-self: center;
+  max-width: min(900px, 100%);
+}
+
+.decision-tree {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+/* The columns keep at least the width of a card: where they do not fit, the tree scrolls sideways inside its box. */
+.decision-flow-scroll {
+  flex: 1 0 auto;
+  overflow-x: auto;
+}
+
+.decision-flow {
+  --decision-card: 100px;
+  --decision-gap: 16px;
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(var(--decision-columns), minmax(var(--decision-card), 1fr));
+  gap: var(--decision-gap);
+  align-items: center;
+  min-width: calc(var(--decision-columns) * (var(--decision-card) + var(--decision-gap)) - var(--decision-gap));
+  min-height: 300px;
+  padding: 3px 0;
+}
+
+.decision-links {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.decision-link {
+  fill: none;
+  stroke: color-mix(in oklab, var(--clr-primary) 86%, var(--clr-text));
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  opacity: .62;
+}
+
+.decision-link.is-active {
+  opacity: .95;
+}
+
+.decision-link--best {
+  stroke: color-mix(in oklab, var(--clr-status-success) 78%, var(--clr-primary));
+  opacity: .96;
+}
+
+.decision-column {
+  position: relative;
+  display: grid;
+  gap: 8px;
+  justify-items: center;
+}
+
+/* The script gives all the cards of a tree the size of the largest one. */
+.decision-choice {
+  display: grid;
+  gap: 1px;
+  align-content: center;
+  justify-items: center;
+  width: max-content;
+  max-width: 100%;
+  padding: .32rem .36rem;
+  border: 1px solid color-mix(in oklab, var(--clr-border) 72%, transparent);
+  border-radius: 8px;
+  background: color-mix(in oklab, var(--clr-panel, var(--clr-surface)) 92%, var(--clr-surface));
+  font: inherit;
+  text-align: center;
+  cursor: pointer;
+}
+
+.decision-choice:hover {
+  border-color: color-mix(in oklab, var(--clr-primary) 55%, var(--clr-border));
+}
+
+.decision-choice:focus-visible {
+  outline: 2px solid var(--clr-primary);
+  outline-offset: 1px;
+}
+
+.decision-choice.is-active {
+  border-color: color-mix(in oklab, #b6925a 56%, var(--clr-border));
+  box-shadow: 0 0 0 1px color-mix(in oklab, #b6925a 22%, transparent) inset;
+}
+
+.decision-start-choice.is-active {
+  background: color-mix(in oklab, #f2bf52 22%, var(--clr-surface));
+}
+
+.decision-choice.decision-choice--best {
+  border-color: color-mix(in oklab, var(--clr-status-success) 62%, var(--clr-border));
+  background: color-mix(in oklab, var(--clr-status-success) 24%, var(--clr-surface));
+  box-shadow: 0 0 0 1px color-mix(in oklab, var(--clr-status-success) 26%, transparent) inset;
+}
+
+.decision-choice-title {
+  font-size: var(--txt-sm);
+  font-weight: var(--txt-w-semibold, 600);
+  color: var(--clr-text);
+}
+
+.decision-choice-prob {
+  font-size: var(--txt-xs);
+  color: var(--clr-muted);
+}
+
+.decision-legend-note {
+  margin: .5rem 0 0;
+  color: var(--clr-muted);
+  font-size: var(--txt-xs);
+}
+
+.decision-modal-content {
+  width: min(980px, 100%);
+  min-height: 0;
+  margin: 0 auto;
+  overflow-y: auto;
+}
+
+.decision-modal-content .decision-flow {
+  min-height: min(68vh, 620px);
+}
+
+/* ===== Seed percentile explorer ===== */
 .seed-percentile-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
@@ -10,20 +161,8 @@
   min-height: 0;
 }
 
-.seed-percentile-mini .chart-wrap--mini {
+.seed-percentile-mini .chart-wrap {
   min-height: 180px;
-  flex: 1 1 auto;
-}
-
-.seed-percentile-mini .shared-plot-title--sm {
-  font-size: var(--txt-xs);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-#seed-percentile-block .plot-range-controls {
-  margin: .6rem 0 .3rem;
 }
 
 .seed-id-display {
@@ -44,6 +183,16 @@
 }
 
 @media (max-width: 37.5em) {
+  /* The three columns of a tree with two factors fit on a phone. */
+  .decision-flow {
+    --decision-card: 88px;
+    --decision-gap: 12px;
+  }
+
+  .decision-choice {
+    padding-inline: .15rem;
+  }
+
   .seed-percentile-grid {
     grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
   }

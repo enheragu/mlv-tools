@@ -1,44 +1,43 @@
-{% assign normality_title = include.title | default: 'Normality test' %}
-{% assign normality_title_id = include.title_id | default: 'prechecks-title' %}
-{% assign normality_panel_class = include.panel_class | default: 'panel card prechecks-card normality-card' %}
-
 {% capture normality_body %}
-  <p id="results-intro" class="results-note">Estimate disorder probability over the selected models, averaging N sampled scores per model.</p>
-  <p id="normality-note" class="results-note" data-inline-cite>Normality diagnostics justify Monte Carlo representativeness. If diagnostics are weak, Bootstrap is the robust reference.</p>
+  <p class="shared-text-body" data-i18n="resultsIntro">This check helps judge the reliability of the Monte Carlo results, which depend on the fitted distribution. If the fit is weak, Bootstrap is the reference.</p>
+  {% comment %} The last sentences depend on the distribution that Monte Carlo fits to the metric. comparison-app-core.js shows the ones of the case. {% endcomment %}
+  <p id="normality-note" class="shared-text-body" data-inline-cite>
+    <span data-i18n-html="normalityNote">Normality is assessed by the shape of the data (skewness, kurtosis, and mean–median gap) and with the Shapiro–Wilk test. A low p-value (&lt;5%) rejects a strict normal distribution. With hundreds of runs, however, the test rejects nearly any deviation without measuring its size. If skewness and kurtosis are moderate and mean ≈ median, the normal is still reasonable for the simulations. When the metric takes discrete values, as the MNIST accuracy does, the ties alone can make the test reject. The p-value without ties adds uniform noise of half the resolution to the runs and reports the median over the number of draws set in the simulation setup. The MNIST article uses 20000 draws. With the default of 200, the second digit can differ by one.</span>
+    <span data-mc-family="normal" data-i18n-html="normalityNoteNormal">In the article of the MNIST and detection cases, the test rejects normality for the eight MNIST models, three of them only because of the ties. Even so, the fitted normal follows the MNIST runs up to about the 90th percentile. Above it, the normal extends beyond the data, because the lower tail of the runs widens it, and Monte Carlo can overestimate the risk for the best of several runs. With the four CNNs and one run per model, it gives 40.1% against 30.6% with Bootstrap, the more dependable estimate in that comparison. For the mean of several runs, both methods give close values. The article treats a disagreement between them as a warning about the fitted normal \cite{heredia2026variance_analysis_ml}.</span>
+    <span data-mc-family="lognormal" data-i18n-html="normalityNoteLognormal">In the CPC18 article, Monte Carlo draws from a lognormal fitted to the runs, because the error is bounded below at zero and right-skewed. The lognormal fits them better than a normal or a Gamma distribution, and the fitted P10 of the summary comes from it. Both methods are reported, and when they disagree, the article keeps the Bootstrap result \cite{heredia2026cpc18}.</span>
+  </p>
 
-  <div class="normality-block">
-    <div class="results-table-wrap shared-results-table-wrap shared-results-table-wrap--raised-head">
-      <table class="results-table shared-results-table shared-results-table--head-center shared-results-table--zebra shared-results-table--hover shared-results-table--cap-right">
-        <thead>
-          <tr>
-            <th class="shared-th-ghost" colspan="5" aria-hidden="true"></th>
-            <th id="th-shapiro-group" class="shared-th-cap shared-th-cap--edge-right" colspan="3" scope="colgroup">Shapiro–Wilk</th>
-            <th id="th-normality-summary-group" class="shared-th-cap shared-th-cap--edge-right" colspan="3" scope="colgroup" data-i18n="thNormalitySummaryGroup">Normality summary</th>
-          </tr>
-          <tr>
-            <th id="th-model" scope="col">Model</th>
-            <th id="th-median" scope="col">Median</th>
-            <th id="th-mean" scope="col">Mean</th>
-            <th id="th-skewness" scope="col">Skewness</th>
-            <th id="th-kurtosis" scope="col">Kurtosis (Fisher)</th>
-            <th id="th-shapiro-w" scope="col">W</th>
-            <th id="th-shapiro-p" scope="col">p-value</th>
-            <th id="th-shapiro-p-no-ties" scope="col" data-i18n="thShapiroPNoTies">p-value without ties</th>
-            <th id="th-summary-loc" scope="col" title="Mean ≈ Median" data-i18n="thSummaryLoc" data-i18n-title="thSummaryLocTitle">Mean≈Med</th>
-            <th id="th-summary-shape" scope="col" title="Skewness + Kurtosis" data-i18n="thSummaryShape" data-i18n-title="thSummaryShapeTitle">Skew+Kurt</th>
-            <th id="th-summary-sw" scope="col" title="Shapiro–Wilk test" data-i18n-title="thSummarySwTitle">S-W</th>
-          </tr>
-        </thead>
-        <tbody id="normality-table-body"></tbody>
-      </table>
-    </div>
+  <div class="shared-results-table-wrap shared-results-table-wrap--raised-head">
+    <table class="shared-results-table shared-results-table--num shared-results-table--head-center shared-results-table--zebra shared-results-table--hover shared-results-table--cap-right">
+      <thead>
+        <tr>
+          <th class="shared-th-ghost" colspan="5" aria-hidden="true"></th>
+          <th class="shared-th-cap shared-th-cap--edge-right" colspan="3" scope="colgroup">Shapiro–Wilk</th>
+          <th class="shared-th-cap shared-th-cap--edge-right" colspan="3" scope="colgroup" data-i18n="thNormalitySummaryGroup">Normality summary</th>
+        </tr>
+        <tr>
+          <th scope="col" data-i18n="thModel">Model</th>
+          <th scope="col" data-i18n="thMedian">Median</th>
+          <th scope="col" data-i18n="thMean2">Mean</th>
+          <th scope="col" data-i18n="thSkewness">Skewness</th>
+          <th scope="col" data-i18n="thKurtosis">Kurtosis (Fisher)</th>
+          <th scope="col">W</th>
+          <th scope="col" data-i18n="thShapiroP">p-value</th>
+          <th scope="col" data-i18n="thShapiroPNoTies">p-value without ties</th>
+          <th class="shared-cell-center" scope="col" title="Mean ≈ Median" data-i18n="thSummaryLoc" data-i18n-title="thSummaryLocTitle">Mean≈Med</th>
+          <th class="shared-cell-center" scope="col" title="Skewness + Kurtosis" data-i18n="thSummaryShape" data-i18n-title="thSummaryShapeTitle">Skew+Kurt</th>
+          <th class="shared-cell-center" scope="col" title="Shapiro–Wilk test" data-i18n-title="thSummarySwTitle">S-W</th>
+        </tr>
+      </thead>
+      <tbody id="normality-table-body"></tbody>
+    </table>
   </div>
 {% endcapture %}
 
 {% include widgets/widget_content_box.html
-  panel_class=normality_panel_class
-  title=normality_title
-  title_id=normality_title_id
+  panel_class='panel card'
+  title='Normality test'
+  title_i18n_key='prechecksTitle'
   title_tone='accent'
   collapsible=true
   open=false

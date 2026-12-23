@@ -1,31 +1,20 @@
 ---
 layout: tool_document
-with_manifest: true
-redirect_path: /mlv-tools
-meta_title: MLV Tools — Machine Learning Variance Analysis
-meta_description: Landing page for machine-learning variance analysis tools.
-og_title: MLV Tools — Machine Learning Variance Analysis
-header_title: MLV Tools
-header_subtitle: Machine learning variance analysis tools for research
-intro_title: Machine Learning Variance Analysis
-intro_text: Choose one tool to continue. This landing centralizes access to ML variance analysis tools.
-footer_report_tool_title: Landing
-footer_credits:
-  - role: author
-shared_scripts_show_back_button: false
 with_landing_shell: true
-custom_js:
-  - js/i18n.js
-  - /mlv-tools/assets/publications-config.js
-  - js/app.js
+meta_title: MLV Tools — Machine Learning Variance Analysis
+meta_title_es: MLV Tools — Análisis de varianza en machine learning
+meta_description: "Web tools to analyze run-to-run variance in machine learning: replication, ablation, and fair comparison of models."
+with_manifest: true
+header_title: ML Variance Analysis Tools
+header_subtitle: Replication, ablation, and fair comparison of models over repeated runs
+header_subtitle_es: Replicación, ablación y comparación justa de modelos con ejecuciones repetidas
+intro_title: Just pick the one you like and get started
+intro_title_es: Elige la que más te encaje y juega con ella
+intro_text: "Each tool here targets a concrete methodological question. The goal is to make solid statistical reasoning easier to apply, explain, and share. Hope you enjoy them! :)"
+intro_text_es: "Cada herramienta responde a una pregunta metodológica concreta. La idea es hacer que el razonamiento estadístico sólido sea más fácil de aplicar, explicar y compartir. ¡Espero que te gusten! :)"
 ---
-<!--THEME_BODY-->
   <div class="content-shell">
-
-    <main>
-      <section id="mlv-tools" class="tools-section tools-panel">
-        <div id="ml-tools-grid" class="tools-grid"></div>
-      </section>
-    </main>
-
+    <section id="mlv-tools" class="tools-section">
+      {% include widgets/widget_tool_cards.html %}
+    </section>
   </div>

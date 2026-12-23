@@ -2,8 +2,6 @@
   if (window.StandardizingComparisonsToolConfig) return;
 
   window.StandardizingComparisonsToolConfig = {
-    toolId: 'StandardizingComparisons',
-    title: 'Standardizing Comparisons',
     presets: {
       mnist: {
         metrics: {

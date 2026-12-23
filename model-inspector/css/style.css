@@ -1,144 +1,51 @@
-/* ============================================================
-   Inspector layout
-   ============================================================ */
+/* Model & Data Inspector: the cards of the models, the datasets, and the hardware, one below the other.
+   Boxes, tables, tiles, and windows come from the theme. */
 
-.inspector-main {
-  display: flex;
-  flex-direction: column;
-  gap: 1.25rem;
-  padding: 1rem 0;
-}
-
-.inspector-section {
-  width: 100%;
-}
-
-.inspector-card {
-  padding: 1rem 1.2rem 1.25rem;
-}
-
-/* ============================================================
-   Model table
-   ============================================================ */
-
-.inspector-table-title,
-.inspector-dataset-title {
-  margin: 0 0 0.8rem;
-}
-
-.inspector-table-wrap {
-  overflow-x: auto;
-  -webkit-overflow-scrolling: touch;
-}
-
-.inspector-table {
-  width: 100%;
-  border-collapse: collapse;
+.inspector-text {
+  margin: 0 0 .9rem;
   font-size: var(--txt-md);
-  white-space: nowrap;
+  line-height: var(--txt-lh-body);
 }
 
-.inspector-table th,
-.inspector-table td {
-  padding: 0.5rem 0.75rem;
-  text-align: left;
-  border-bottom: 1px solid var(--clr-border, #e2e8f0);
-  vertical-align: middle;
+.inspector-text:last-child {
+  margin-bottom: 0;
 }
 
-.inspector-table thead th {
-  font-weight: 600;
-  color: var(--clr-text, currentColor);
-  background: var(--clr-surface, transparent);
-  position: sticky;
-  top: 0;
-  z-index: 1;
-}
-
-.inspector-table tbody tr:last-child td {
-  border-bottom: none;
-}
-
-.inspector-table tbody tr:hover {
-  background: var(--clr-surface, rgba(1, 113, 186, 0.04));
-}
-
-.col-name {
-  font-weight: 500;
-  font-family: var(--font-mono, monospace);
-  white-space: nowrap;
-}
-
-/* Sortable column headers */
-.inspector-sortable {
-  cursor: pointer;
-  user-select: none;
-  white-space: nowrap;
-}
-
-.inspector-sortable::after {
-  content: ' ▲▼';
-  margin-left: 0.3rem;
-  font-size: 0.7em;
-  color: var(--clr-muted, #888);
-  letter-spacing: 0.02em;
-}
-
-.inspector-sortable.sort-asc::after {
-  content: ' ▲';
-  color: var(--clr-primary, #0171ba);
-}
-
-.inspector-sortable.sort-desc::after {
-  content: ' ▼';
-  color: var(--clr-primary, #0171ba);
-}
-
-.inspector-sortable.sort-asc,
-.inspector-sortable.sort-desc {
-  color: var(--clr-primary, #0171ba);
-}
-
-.inspector-model-note {
-  margin: 0.85rem 0 0;
+.inspector-subtitle {
+  margin: 0 0 .6rem;
   font-size: var(--txt-md);
-  color: var(--clr-muted, #666);
-  line-height: 1.5;
+  font-weight: var(--txt-w-semibold);
 }
 
-/* ============================================================
-   Dataset section
-   ============================================================ */
+.model-name {
+  font-family: var(--font-mono);
+}
+
+#models-note {
+  margin-top: .85rem;
+}
+
+#hardware-tables .shared-results-table-wrap {
+  margin: 0 0 1rem;
+}
+
+/* ── Datasets ── */
 
 .inspector-dataset-fullname {
-  margin: -0.4rem 0 0.9rem;
+  margin: -.4rem 0 .9rem;
   font-size: var(--txt-md);
-  color: var(--clr-muted, #666);
+  color: var(--clr-muted);
 }
 
+/* Without sample images (tabular data), the table takes the whole width. */
 .inspector-dataset-body {
   display: grid;
-  grid-template-columns: minmax(260px, 1fr) minmax(0, 1.6fr);
   gap: 1.5rem;
   align-items: start;
 }
 
-/* Tabular datasets (no image gallery): the info table spans the full width. */
-.inspector-dataset-body--full {
-  grid-template-columns: 1fr;
-}
-
-.inspector-dataset-note {
-  margin: 0.85rem 0 0;
-  font-size: 0.88rem;
-  opacity: 0.7;
-  font-style: italic;
-}
-
-@media (max-width: 42.5em) {
-  .inspector-dataset-body {
-    grid-template-columns: 1fr;
-  }
+.inspector-dataset-body:has(> :nth-child(2)) {
+  grid-template-columns: minmax(260px, 1fr) minmax(0, 1.6fr);
 }
 
 .inspector-stat-table {
@@ -147,162 +54,180 @@
   font-size: var(--txt-md);
 }
 
-.inspector-stat-table th,
-.inspector-stat-table td {
-  padding: 0.35rem 0.5rem;
+.inspector-stat-table :is(th, td) {
+  padding: .35rem .5rem;
   text-align: left;
-  border-bottom: 1px solid var(--clr-border, #e2e8f0);
   vertical-align: top;
+  border-bottom: 1px solid var(--clr-border);
 }
 
 .inspector-stat-table th {
-  font-weight: 500;
-  color: var(--clr-muted, #666);
   width: 40%;
-  white-space: nowrap;
+  font-weight: var(--txt-w-medium);
+  color: var(--clr-muted);
 }
 
-.inspector-stat-table tr:last-child th,
-.inspector-stat-table tr:last-child td {
-  border-bottom: none;
+.inspector-stat-table tr:last-child :is(th, td) {
+  border-bottom: 0;
 }
 
-.inspector-citation {
-  margin: 0.9rem 0 0;
+.inspector-dataset-note {
+  margin: .9rem 0 0;
   font-size: var(--txt-xs);
-  color: var(--clr-muted, #666);
-  line-height: 1.5;
+  line-height: var(--txt-lh-body);
+  color: var(--clr-muted);
 }
 
-/* Sample images */
-.inspector-images-title {
-  margin: 0 0 0.6rem;
-  font-size: var(--txt-md);
-  font-weight: 600;
-  color: var(--clr-text, currentColor);
-}
-
-.inspector-images-placeholder {
-  font-size: var(--txt-sm);
-  color: var(--clr-muted, #888);
-  font-style: italic;
-  margin: 0;
-}
-
-.sample-group {
-  margin-bottom: 0.85rem;
-}
-
-.sample-group:last-child {
-  margin-bottom: 0;
-}
+/* ── Sample images ── */
 
 .sample-group-label {
+  margin: 0 0 .35rem;
   font-size: var(--txt-xs);
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  color: var(--clr-muted, #888);
-  margin: 0 0 0.35rem;
+  font-weight: var(--txt-w-semibold);
+  color: var(--clr-muted);
 }
 
-/* MNIST: fixed 5-col grid */
-.mnist-gallery {
+.sample-pairs {
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
-  gap: 0.4rem;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .5rem;
 }
 
-@media (max-width: 30em) {
-  .mnist-gallery { grid-template-columns: repeat(4, 1fr); }
-}
-
-.mnist-cell {
-  aspect-ratio: 1;
-}
-
-/* KAIST: 2 pairs per row (visible-lwir | visible-lwir) */
-.kaist-pairs {
+.sample-pair {
   display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 0.5rem;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .4rem;
 }
 
-.kaist-pair {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 0.4rem;
-}
-
-.kaist-cell {
+.sample-pair-tile {
   aspect-ratio: 4 / 3;
 }
 
-@media (max-width: 35em) {
-  .kaist-pairs {
-    grid-template-columns: 1fr;
-  }
+.digit-gallery {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: .4rem;
 }
 
-/* MNIST pixel-art scaling in lightbox */
-#inspector-lb-img[data-pixel-art] {
-  image-rendering: pixelated;
+.digit-tile {
+  aspect-ratio: 1;
+}
+
+/* A digit of 28 × 28 px, enlarged without smoothing. */
+.digit-enlarged {
   width: min(280px, 70vw);
   height: min(280px, 70vw);
   max-width: none;
   max-height: none;
+  image-rendering: pixelated;
 }
 
-/* ============================================================
-   Diagram modal
-   ============================================================ */
+/* ── Diagram window: the steps of a model in a column, joined by arrows (js/architectures.js) ── */
 
-.diagram-modal {
-  width: min(92vw, 860px);
-  height: min(88vh, 720px);
+.arch-modal {
+  width: min(92vw, 32rem);
 }
 
-.diagram-modal-content {
-  flex: 1 1 auto;
-  overflow: auto;
-  padding: 0.5rem 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
+.arch-scroll {
   min-height: 0;
+  overflow-y: auto;
 }
 
-.diagram-modal-content svg {
-  max-width: 100%;
-  height: auto;
-  flex-shrink: 0;
-  margin: auto 0;
-}
-
-.diagram-loading {
-  font-size: var(--txt-md);
-  color: var(--clr-muted, #888);
-  margin: 2rem auto;
+.arch-flow {
+  --arch-gap: 1.3rem;
+  display: grid;
+  gap: var(--arch-gap);
+  justify-items: center;
+  margin: 0;
+  padding: .4rem 0 .2rem;
+  font-size: var(--txt-sm-plus);
+  line-height: var(--txt-lh-tight);
   text-align: center;
+  list-style: none;
 }
 
-/* Presets with several datasets (detection: KAIST and LLVIP) stack one card per dataset. */
-.inspector-section > .inspector-card + .inspector-card {
-  margin-top: 1.25rem;
+.arch-flow > li {
+  position: relative;
+  max-width: 100%;
 }
 
-/* Hardware card: main-run text, machine tables, and the link to the cross-machine tool. */
-.inspector-hw-main {
-  margin: 0 0 .9rem;
-  font-size: var(--txt-md);
-  line-height: 1.5;
+/* The arrow from the step above. */
+.arch-flow > li + li::before,
+.arch-flow > li + li::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  translate: -50%;
 }
 
-.inspector-hw-table {
-  margin-bottom: 1rem;
+.arch-flow > li + li::before {
+  top: calc(2px - var(--arch-gap));
+  height: calc(var(--arch-gap) - 8px);
+  border-left: 1.5px solid var(--clr-muted);
 }
 
-.inspector-hw-link {
-  margin: .25rem 0 0;
-  font-size: var(--txt-md);
+.arch-flow > li + li::after {
+  top: -8px;
+  border: solid transparent;
+  border-width: 6px 4px 0;
+  border-top-color: var(--clr-muted);
+}
+
+.arch-end {
+  color: var(--clr-muted);
+}
+
+.arch-box {
+  text-wrap: balance;
+  padding: .4rem .8rem;
+  border: 1.5px solid var(--clr-primary);
+  border-radius: .5rem;
+  background: color-mix(in oklab, var(--clr-primary) 10%, var(--clr-surface));
+}
+
+.arch-layer {
+  display: inline-block;
+}
+
+.arch-note {
+  display: block;
+  font-size: var(--txt-xs);
+  color: var(--clr-muted);
+}
+
+/* A box that is repeated, or the trees of a forest. */
+.arch-group {
+  padding: .3rem .8rem .7rem;
+  border: 1px dashed var(--clr-muted);
+  border-radius: .7rem;
+}
+
+.arch-group-label {
+  display: block;
+  margin-bottom: .3rem;
+  font-weight: var(--txt-w-semibold);
+}
+
+.arch-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5rem;
+  align-items: center;
+  justify-content: center;
+}
+
+.arch-row > .arch-box {
+  padding-inline: .5rem;
+}
+
+@media (max-width: 42.5em) {
+  .inspector-dataset-body:has(> :nth-child(2)) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 35em) {
+  .sample-pairs {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }

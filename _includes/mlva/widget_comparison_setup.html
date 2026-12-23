@@ -1,0 +1,49 @@
+{% comment %}
+  Left column of the comparison pages: metric, models, and number of trials, with the button that computes the results.
+  comparison-app-core.js fills the lists and reads the fields by their ids.
+  Params:
+    extra_fields — more fields of the page for the setup of the simulation, captured by the page (optional)
+{% endcomment %}
+<section class="metric-scope-block shared-tabbed-shell shared-tabbed-shell-lg shared-tabbed-shell-strip">
+  <div id="metric-tabs" class="shared-tablist shared-tablist-joined" role="tablist" aria-label="Metric" data-i18n-aria-label="metricLabel"></div>
+  <div class="shared-tabbed-panel">
+    <div class="models-head-row panel-block">
+      <h3 class="models-title-inline shared-card-title"><span data-i18n="configTitle">Data setup</span> · <span data-i18n="modelsLabel">Models</span></h3>
+      <div class="shared-segmented-group shared-segmented-sm" role="group" aria-label="Model selection actions" data-i18n-aria-label="modelSelectionAria">
+        <button id="btn-all" class="btn-ghost btn-sm" type="button" data-i18n="selectAll">Select all</button>
+        <button id="btn-clear" class="btn-ghost btn-sm" type="button" data-i18n="clearAll">Clear</button>
+      </div>
+    </div>
+    <div class="panel-block checkbox-wrapper checkbox-wrapper--models selector-block--framed">
+      <div id="model-list" class="checkbox-list checkbox-list--models"></div>
+    </div>
+    <section class="sim-config-block shared-controls-row" aria-labelledby="sim-config-title">
+      <h3 id="sim-config-title" class="models-title-inline shared-card-title" data-i18n="simConfigTitle">Simulation setup</h3>
+      <p class="shared-text-body" data-i18n="simConfigText">Monte Carlo draws synthetic replicates from a distribution fitted to the data (a normal, or a lognormal for the CPC18 errors). It is efficient and easy to interpret while the fit holds. Bootstrap resamples the real observations with replacement, so it assumes no distribution. Comparing both shows the sensitivity of the results to the parametric assumptions.</p>
+      <div class="select-row">
+        {% include widgets/widget_stepper.html
+          input_id='mc-trials-input'
+          label_text='Monte Carlo simulations'
+          label_i18n_key='mcTrialsLabel'
+          min=200 max=300000 step=100 value=40000 delta=500
+        %}
+        {% include widgets/widget_stepper.html
+          input_id='bs-trials-input'
+          label_text='Bootstrap resamples'
+          label_i18n_key='bsTrialsLabel'
+          min=200 max=300000 step=100 value=40000 delta=500
+        %}
+      </div>
+      <div class="select-row">
+        {% include widgets/widget_stepper.html
+          input_id='shapiro-ties-input'
+          label_text='Shapiro–Wilk draws without ties'
+          label_i18n_key='shapiroTiesLabel'
+          min=0 max=20000 step=100 value=200 delta=100
+        %}
+      </div>
+      {{ include.extra_fields }}
+      {% include widgets/widget_run_block.html run_id='run-sim' run_text='Compute results' run_i18n_key='runSim' %}
+    </section>
+  </div>
+</section>

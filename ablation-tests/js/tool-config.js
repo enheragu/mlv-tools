@@ -11,8 +11,6 @@
   }
 
   window.AblationTestsToolConfig = {
-    toolId: 'AblationTests',
-    title: 'Ablation Tests',
     presets: {
       mnist: {
         metrics: {

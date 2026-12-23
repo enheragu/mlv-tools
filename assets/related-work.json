@@ -1,51 +1,22 @@
 {
-  "global": {
-    "title": {
-      "en": "Citing and Related Work",
-      "es": "Referencias y trabajos relacionados"
-    },
-    "support": {
-      "intro": {
-        "en": "If this work was useful to you, consider giving a star to the {repo_link} and citing these works:",
-        "es": "Si este trabajo te ha resultado \u00fatil, considera dar una estrella al {repo_link} y citar estos trabajos:"
-      },
-      "repo": {
-        "url": "https://github.com/enheragu/mlv-tools",
-        "link_text": {
-          "en": "GitHub repository",
-          "es": "repositorio de GitHub"
-        }
-      },
-      "publication_keys": [
-        "heredia2026ml_variance_tools",
-        "heredia2026variance_analysis_ml"
-      ]
-    },
-    "links": [
-      {
-        "key": "yolo_test_utils",
-        "label": "yolo_test_utils",
-        "url": "https://github.com/enheragu/yolo_test_utils",
-        "description": {
-          "en": "Fusion methods and training pipeline code for multispectral detection experiments.",
-          "es": "M\u00e9todos de fusi\u00f3n y c\u00f3digo de entrenamiento para experimentos de detecci\u00f3n multiespectral."
-        }
+  "repo": "https://github.com/enheragu/mlv-tools",
+  "cite": ["heredia2026ml_variance_tools", "heredia2026variance_analysis_ml"],
+  "related": [
+    "heredia2026mnist_playground",
+    "heredia2026cpc18_playground",
+    "heredia2026pertrial_mnist",
+    "heredia2026pertrial_cpc18",
+    "heredia2025fusion_static"
+  ],
+  "links": [
+    {
+      "key": "yolo_test_utils",
+      "label": "yolo_test_utils",
+      "url": "https://github.com/enheragu/yolo_test_utils",
+      "description": {
+        "en": "Fusion methods and training pipeline code for multispectral detection experiments.",
+        "es": "Métodos de fusión y código de entrenamiento para experimentos de detección multiespectral."
       }
-    ],
-    "publication_keys": [
-      "heredia2026mnist_playground",
-      "heredia2026cpc18_playground",
-      "heredia2026pertrial_mnist",
-      "heredia2026pertrial_cpc18",
-      "heredia2025fusion_static"
-    ]
-  },
-  "tools": {
-    "Landing": {},
-    "ModelInspector": { "category_id": "mlv-tools" },
-    "ReplicationAndComparison": { "category_id": "mlv-tools" },
-    "AblationTests": { "category_id": "mlv-tools" },
-    "StandardizingComparisons": { "category_id": "mlv-tools" },
-    "CrossMachine": { "category_id": "mlv-tools" }
-  }
+    }
+  ]
 }

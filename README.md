@@ -2,14 +2,14 @@
 
 <p align="center"><a href="https://doi.org/10.5281/zenodo.20268237"><img src="https://zenodo.org/badge/DOI/10.5281/zenodo.20268237.svg" alt="DOI 10.5281/zenodo.20268237" /></a></p>
 
-mlv-tools is a static landing page that gives unified access to related statistical tools.
+Web tools to analyze the variance between the training runs of machine learning models, and its effect on their
+comparison. They run in the browser, in English and Spanish:
 
-It provides:
-
-- a single entry point for multiple tools,
-- a consistent UI shell and navigation,
-- language and theme controls,
-- direct access to each tool page.
+- **Model & Data Inspector:** the models, datasets, and hardware of the studies.
+- **Replication and Comparison:** probability of a wrong ranking from a few runs per model.
+- **Ablation Tests:** probability that a sequential ablation reaches the best configuration.
+- **Standardizing Comparisons:** number of runs needed for a stable comparison.
+- **Replication Across Machines:** results that carry over to other hardware and software.
 
 Web version:
 
@@ -21,8 +21,7 @@ Documentation:
 
 ## Studies and data
 
-The tools let you explore the results of two studies on training variability, and apply the same analyses to your own
-data:
+The tools let you explore the results of two studies on training variability:
 
 > **The MNIST study.** Heredia-Aguado, E., Rujano, A., Ballesta, M., Valiente, D., & Gil, A. *The Impact of Performance
 > Variability on Neural Network Evaluation and its Implications for Model Design*. Manuscript

@@ -68,32 +68,5 @@
     }
   }
 
-  function createJobTracker() {
-    var currentId = 0;
-    return {
-      bump: function () {
-        currentId += 1;
-        return currentId;
-      },
-      current: function () {
-        return currentId;
-      },
-      isCurrent: function (id) {
-        return id === currentId;
-      },
-    };
-  }
-
-  function waitNextTick() {
-    return new Promise(function (resolve) {
-      setTimeout(resolve, 0);
-    });
-  }
-
-  window.StatMlvaSimulationCore = {
-    buildApiPayload: buildApiPayload,
-    requestAnalysis: requestAnalysis,
-    createJobTracker: createJobTracker,
-    waitNextTick: waitNextTick,
-  };
+  window.StatMlvaSimulationCore = { requestAnalysis: requestAnalysis };
 })();

@@ -4,7 +4,6 @@
  * Statistics live in stats.js; this file renders the views.
  */
 (function () {
-  if (window.CrossMachineApp) return;
   var S = window.CrossMachineStats;
 
   var PRESETS = [
@@ -22,7 +21,6 @@
     preset: 'mnist',
     lang: 'en',
     data: {},
-    failed: {},
     condition: null,
     selected: new Set(),
     reference: null,
@@ -32,7 +30,8 @@
     transfer: {},
     cache: {}
   };
-  var charts = { hist: null, scatter: null, shift: null, modal: null };
+  var charts = {};         // charts of the page: runs, scatter, and shift
+  var chartWindow = null;
   var shell = null;
 
   // ============================================================
@@ -42,8 +41,16 @@
   function $(id) { return document.getElementById(id); }
 
   function copy() {
-    return window.CrossMachineI18n ? window.CrossMachineI18n.getCopy(state.lang) : {};
+    return window.CrossMachineI18n.getCopy(state.lang);
   }
+
+  // Loading of the study and progress of the bootstrap. Both follow the language of the page.
+  function sayStatus(key, value) {
+    var text = copy()[key];
+    return typeof text === 'function' ? text(value) : text;
+  }
+  var status = window.SharedSimStatus.create('xm-status', sayStatus);
+  var transferStatus = window.SharedSimStatus.create('transfer-status', sayStatus);
 
   function cap(s) { return s.charAt(0).toUpperCase() + s.slice(1); }
 
@@ -74,13 +81,11 @@
   }
 
   function setText(id, value) {
-    var el = $(id);
-    if (el && value != null) el.textContent = value;
+    $(id).textContent = value;
   }
 
   function toggle(id, visible) {
-    var el = $(id);
-    if (el) el.classList.toggle('hidden', !visible);
+    $(id).classList.toggle('hidden', !visible);
   }
 
   function data() { return state.data[state.preset] || null; }
@@ -100,8 +105,6 @@
     var m = metric();
     return copy()['axis' + cap(m.key)] || (m.label + ' (' + m.unit + ')');
   }
-
-  function valueDecimals() { return 3; }
 
   function seedText(seed) {
     return Array.isArray(seed) ? seed.join(' / ') : String(seed);
@@ -125,9 +128,14 @@
     return { id: id, label: id };
   }
 
+  // "11th Gen Intel(R) Core(TM) i7-11700 @ 2.50GHz" -> "Intel Core i7-11700"
+  function shortCpu(name) {
+    return String(name || '').replace(/\((R|TM)\)/g, '').replace(/^\d+th Gen /, '').replace(/ CPU\b/, '').replace(/ @.*$/, '').trim();
+  }
+
   function unitTitle(meta) {
     var c = copy();
-    var parts = [meta.cpu_model, meta.run_tier && (c.tierLabel + ' ' + meta.run_tier), meta.blas_dispatch && (c.dispatchLabel + ' ' + meta.blas_dispatch)];
+    var parts = [shortCpu(meta.cpu_model), meta.run_tier && (c.tierLabel + ' ' + meta.run_tier), meta.blas_dispatch && (c.dispatchLabel + ' ' + meta.blas_dispatch)];
     return parts.filter(Boolean).join(' · ');
   }
 
@@ -140,7 +148,8 @@
       var finals = condition.final_group ? S.collapseGroups(condition, d.groups, 'final_group') : null;
       return {
         units: d.groups.filter(function (g) { return values[g.id]; }).map(function (g) {
-          return { id: g.id, short: g.id, label: g.label, title: g.label };
+          var label = (copy().groupLabels || {})[g.id] || g.label;
+          return { id: g.id, short: g.id, label: label, title: label };
         }),
         values: values,
         finals: finals,
@@ -150,8 +159,9 @@
     return {
       units: condition.units.map(function (id) {
         var meta = unitMeta(id);
-        var label = meta.label && meta.label.indexOf(id) === 0 ? meta.label : (meta.label && meta.label !== id ? id + ' · ' + meta.label : id);
-        return { id: id, short: id, label: label, title: unitTitle(meta) || label };
+        // The GPU cells bring their description in the label; for the CPUs it is the processor.
+        var label = meta.label && meta.label !== id ? meta.label : [id, shortCpu(meta.cpu_model)].filter(Boolean).join(' · ');
+        return { id: id, short: id, label: label, title: [id, unitTitle(meta)].filter(Boolean).join(' · ') };
       }),
       values: condition.values,
       finals: condition.final_group,
@@ -181,24 +191,20 @@
     return cached('ci|' + key, function () { return S.lognormalTailCi(x, tail(), CI_RESAMPLES, CI_SEED); });
   }
 
-  function chartTheme() {
-    return window.SharedChartLegend ? window.SharedChartLegend.getChartTheme() : { text: '#666', grid: '#ddd' };
+  // Colour of a unit: by its position in the study, so it is the same in every view and with any selection.
+  function unitColor(view, id) {
+    var palette = window.SharedChartLegend.getDataPalette();
+    var index = view.units.findIndex(function (u) { return u.id === id; });
+    return palette[Math.max(0, index) % palette.length];
   }
 
-  function dataColors() {
-    return window.SharedChartLegend ? window.SharedChartLegend.getDataColors() : { blue: '#58a6ff', gray: '#6e7681', green: '#3fb950', yellow: '#d29922' };
+  function withSwatch(view, id, text) {
+    return '<span class="mlva-model-with-swatch"><span class="mlva-model-swatch" style="--swatch-color:' + unitColor(view, id) +
+      ';"></span><span>' + esc(text) + '</span></span>';
   }
 
   function withAlpha(c, a) {
-    return window.SharedChartLegend ? window.SharedChartLegend.withAlpha(c, a) : c;
-  }
-
-  function destroyChart(key) {
-    var ch = charts[key];
-    if (!ch) return;
-    if (window.SharedChartInteractions) window.SharedChartInteractions.detach(ch.canvas);
-    ch.destroy();
-    charts[key] = null;
+    return window.SharedChartLegend.withAlpha(c, a);
   }
 
   // ============================================================
@@ -217,7 +223,6 @@
       return res.json();
     }).then(function (json) {
       state.data[id] = json;
-      delete state.failed[id];
       return json;
     });
   }
@@ -229,27 +234,20 @@
     state.reference = null;
     state.scatterX = state.scatterY = null;
     state.matrixMode = 'spearman';
-    if (shell) shell.applyLanguage();
+    shell.applyLanguage();
+    status.clear();
     if (state.data[id]) return;
-    setStatus(copy().loading);
+    status.show('loading', null, { busy: true });
     toggle('xm-main', false);
     toggle('results-section', false);
     loadPreset(id).then(function () {
       if (state.preset !== id) return;
-      setStatus('');
-      if (shell) shell.applyLanguage();
+      status.clear();
+      shell.applyLanguage();
     }).catch(function (err) {
-      state.failed[id] = true;
       console.error('[CrossMachine] ' + presetConfig(id).file + ': ' + err.message);
-      if (state.preset === id) setStatus(copy().loadError, 'error');
+      if (state.preset === id) status.show('loadError', null, { type: 'error' });
     });
-  }
-
-  function setStatus(text, type) {
-    var el = $('xm-status');
-    if (!el) return;
-    el.textContent = text || '';
-    el.dataset.type = type || '';
   }
 
   // ============================================================
@@ -258,28 +256,21 @@
 
   function renderPresetTabs() {
     var c = copy();
-    var root = $('preset-tabs');
-    if (!root) return;
-    root.setAttribute('aria-label', c.presetLabel || 'Study');
     StatMlvaUiCore.renderTabButtons({
-      root: root,
+      root: $('preset-tabs'),
       active: state.preset,
       attrName: 'data-preset',
       className: 'shared-tab',
-      items: PRESETS.map(function (p) { return { id: p.id, label: c['preset' + cap(p.id)] || p.id }; }),
+      items: PRESETS.map(function (p) { return { id: p.id, label: c['preset' + cap(p.id)] }; }),
       onSelect: function (id) { if (id !== state.preset) selectPreset(id); }
     });
   }
 
   function renderContext() {
     var c = copy();
-    var note = $('case-context-note');
-    if (note) note.innerHTML = c['caseContext' + cap(state.preset)] || '';
-    var fragile = $('fragile-note');
-    if (fragile) {
-      fragile.innerHTML = c.fragileNote || '';
-      fragile.classList.toggle('hidden', state.preset !== 'cpc18fragile');
-    }
+    $('case-context-note').innerHTML = c['caseContext' + cap(state.preset)];
+    toggle('fragile-note', state.preset === 'cpc18fragile');
+    setText('units-label', c[presetConfig(state.preset).unitsKey]);
   }
 
   function ensureSelection(view) {
@@ -294,16 +285,12 @@
   }
 
   function renderConditionTabs() {
-    var d = data();
-    var root = $('condition-tabs');
-    if (!root) return;
-    root.setAttribute('aria-label', copy().conditionLabel || 'Condition');
     StatMlvaUiCore.renderTabButtons({
-      root: root,
+      root: $('condition-tabs'),
       active: state.condition,
       attrName: 'data-condition',
       className: 'shared-tab',
-      items: d.conditions.map(function (c) { return { id: c.id, label: c.label || c.id }; }),
+      items: data().conditions.map(function (c) { return { id: c.id, label: c.label || c.id }; }),
       onSelect: function (id) {
         if (id === state.condition) return;
         state.condition = id;
@@ -314,11 +301,12 @@
   }
 
   function renderUnitList(condition, view) {
-    var statsBy = {}, names = {};
+    var statsBy = {}, names = {}, titles = {};
     view.units.forEach(function (u) {
       var x = (view.values[u.id] || []).filter(function (v) { return v !== null; });
       statsBy[u.id] = { mean: S.mean(x), std: S.sd(x, 1), n: x.length };
       names[u.id] = u.label;
+      titles[u.id] = u.title;
     });
     StatMlvaUiCore.renderModelChecklist({
       root: $('unit-list'),
@@ -326,7 +314,8 @@
       selectedSet: state.selected,
       statsByModel: statsBy,
       displayNameByModel: names,
-      formatMetric: function (v) { return fmt(v, valueDecimals()); },
+      titleByModel: titles,
+      formatMetric: function (v) { return fmt(v, 3); },
       onToggle: function (id, on) {
         if (on) state.selected.add(id); else state.selected.delete(id);
         renderSelection();
@@ -335,9 +324,7 @@
   }
 
   function renderReferenceSelect(view) {
-    var sel = $('reference-select');
-    if (!sel) return;
-    sel.innerHTML = view.units.map(function (u) {
+    $('reference-select').innerHTML = view.units.map(function (u) {
       return '<option value="' + esc(u.id) + '"' + (u.id === state.reference ? ' selected' : '') + '>' + esc(u.label) + '</option>';
     }).join('');
   }
@@ -346,26 +333,31 @@
   // VIEWS OF THE SELECTED CONDITION
   // ============================================================
 
-  function renderHist(condition, view, ids) {
-    destroyChart('hist');
-    var canvas = $('hist-canvas');
-    if (!canvas || !window.SharedHistogramNormalChart || !ids.length) return;
-    charts.hist = buildHistChart(canvas, view, ids);
+  // Each chart is drawn here with what is selected, both in its card and in the window.
+  var DRAW = { runs: drawRuns, scatter: drawScatter, shift: drawShift };
+
+  function renderChart(key) {
+    if (charts[key]) charts[key].destroy();
+    charts[key] = DRAW[key]($(key + '-canvas'));
+    window.SharedChartLegend.renderLegend($(key + '-legend'), charts[key]);
   }
 
   // Fitted curve of the family of each article: normal for MNIST (06), lognormal for CPC18 (08).
-  function buildHistChart(canvas, view, ids) {
+  function drawRuns(canvas) {
     var c = copy();
+    var view = viewOf(currentCondition());
+    var ids = selectedIds(view);
     var lognormal = tail().fit === 'lognormal';
     return SharedHistogramNormalChart.createContinuousHistogramChart({
       canvas: canvas,
       series: ids.map(function (id) {
-        return { values: view.values[id].filter(function (v) { return v !== null; }), label: unitById(view, id).short };
+        return { values: view.values[id].filter(function (v) { return v !== null; }), label: unitById(view, id).short, color: unitColor(view, id) };
       }),
       fit: lognormal ? 'lognormal' : 'normal',
       normalLabel: lognormal ? c.lognormalLegendLabel : c.normalLegendLabel,
       xTitle: metricAxis(),
-      yTitle: c.countLabel || 'count',
+      yTitle: c.countLabel,
+      outOfViewNote: c.outOfViewNote,
       rangeMode: 'sigma',
       sigmaExtent: 2.5
     });
@@ -375,8 +367,6 @@
     var c = copy();
     var lognormal = tail().fit === 'lognormal';
     setText('summary-note', isMnist() ? c.summaryNoteMnist : c.summaryNoteCpc18);
-    var table = $('summary-table');
-    if (!table) return;
     var pc = paired(condition, view, ids);
     var head = '<thead><tr><th scope="col">' + esc(c.colUnit) + '</th><th scope="col">' + esc(c.colN) + '</th><th scope="col">' +
       esc(c.colMean) + '</th><th scope="col">' + esc(c.colMedian) + '</th><th scope="col">' + esc(c.colSd) + '</th><th scope="col">' +
@@ -389,12 +379,12 @@
       var bi = S.argBest(x, metric().lowerIsBetter);
       var ci = lognormal ? tailCi(selKey + '|' + id, x) : null;
       var u = unitById(view, id);
-      return '<tr><th scope="row" title="' + esc(u.title) + '">' + esc(u.label) + '</th><td>' + x.length + '</td><td>' +
+      return '<tr><th scope="row" title="' + esc(u.title) + '">' + withSwatch(view, id, u.label) + '</th><td>' + x.length + '</td><td>' +
         fmt(S.mean(x), 3) + '</td><td>' + fmt(S.median(x), 3) + '</td><td>' + fmt(S.sd(x, 1), 3) + '</td><td>' +
         fmt(S.tailStat(x, tail()), 3) + '</td>' + (ci ? '<td>[' + fmt(ci[0], 3) + '–' + fmt(ci[1], 3) + ']</td>' : '') +
         '<td>' + fmt(x[bi], 3) + '</td><td>' + esc(seedText(condition.seeds[pc.index[bi]])) + '</td></tr>';
     }).join('');
-    table.innerHTML = head + '<tbody>' + rows + '</tbody>';
+    $('summary-table').innerHTML = head + '<tbody>' + rows + '</tbody>';
   }
 
   function matrixModes() {
@@ -407,18 +397,9 @@
     var modes = matrixModes();
     if (modes.indexOf(state.matrixMode) === -1) state.matrixMode = modes[0];
     var labels = { spearman: c.modeSpearman, inverted: c.modeInverted, identical: c.modeIdentical, maxdiff: c.modeMaxDiff };
-    var modesRoot = $('matrix-modes');
-    if (modesRoot) {
-      modesRoot.innerHTML = modes.map(function (m) {
-        return '<button type="button" class="btn-ghost btn-sm' + (m === state.matrixMode ? ' active' : '') + '" data-mode="' + m + '">' + esc(labels[m]) + '</button>';
-      }).join('');
-      modesRoot.querySelectorAll('[data-mode]').forEach(function (btn) {
-        btn.addEventListener('click', function () {
-          state.matrixMode = btn.getAttribute('data-mode');
-          renderMatrix(condition, view, selectedIds(view));
-        });
-      });
-    }
+    $('matrix-modes').innerHTML = modes.map(function (m) {
+      return '<button type="button" class="btn-ghost" data-value="' + m + '" aria-pressed="' + (m === state.matrixMode) + '">' + esc(labels[m]) + '</button>';
+    }).join('');
     var notes = {
       spearman: c.noteSpearman,
       inverted: isMnist() ? c.noteInvertedMnist : c.noteInvertedCpc18,
@@ -426,9 +407,6 @@
       maxdiff: c.noteMaxDiff
     };
     setText('matrix-note', notes[state.matrixMode]);
-    var table = $('matrix-table');
-    if (!table) return;
-    if (ids.length < 2) { table.innerHTML = ''; return; }
     var head = '<thead><tr><th scope="col"></th>' + ids.map(function (id) {
       var u = unitById(view, id);
       return '<th scope="col" title="' + esc(u.label) + '">' + esc(u.short) + '</th>';
@@ -441,7 +419,7 @@
         return '<td style="--xm-shade:' + cell.shade.toFixed(3) + '" title="N = ' + cell.n + '">' + cell.text + '</td>';
       }).join('') + '</tr>';
     }).join('');
-    table.innerHTML = head + '<tbody>' + body + '</tbody>';
+    $('matrix-table').innerHTML = head + '<tbody>' + body + '</tbody>';
   }
 
   function matrixCell(condition, view, a, b) {
@@ -478,15 +456,10 @@
   }
 
   function renderShares(condition, view, ids) {
-    var show = isMnist() && ids.length >= 2;
-    toggle('shares-block', show);
-    if (!show) return;
-    var c = copy();
-    var pc = paired(condition, view, ids);
-    var sh = S.varianceShares06(pc.columns);
-    setText('shares-title', c.sharesTitle);
-    setText('shares-text', c.sharesText({ seed: fmt(sh.seed, 1), cell: fmt(sh.cell, 1), interaction: fmt(sh.interaction, 1) }));
-    setText('shares-note', c.sharesNote);
+    toggle('shares-block', isMnist());
+    if (!isMnist()) return;
+    var sh = S.varianceShares06(paired(condition, view, ids).columns);
+    setText('shares-text', copy().sharesText({ seed: fmt(sh.seed, 1), cell: fmt(sh.cell, 1), interaction: fmt(sh.interaction, 1) }));
   }
 
   function renderScatterSelects(view, ids) {
@@ -495,30 +468,29 @@
       state.scatterY = ids.filter(function (id) { return id !== state.scatterX; })[0] || state.scatterX;
     }
     ['scatter-x', 'scatter-y'].forEach(function (selId) {
-      var sel = $(selId);
-      if (!sel) return;
       var current = selId === 'scatter-x' ? state.scatterX : state.scatterY;
-      sel.innerHTML = ids.map(function (id) {
+      $(selId).innerHTML = ids.map(function (id) {
         return '<option value="' + esc(id) + '"' + (id === current ? ' selected' : '') + '>' + esc(unitById(view, id).short) + '</option>';
       }).join('');
     });
   }
 
-  function scatterConfig(condition, view) {
-    var c = copy();
-    var colors = dataColors();
+  function drawScatter(canvas) {
+    var condition = currentCondition();
+    var view = viewOf(condition);
+    var cl = window.SharedChartLegend;
+    var colors = cl.getDataColors();
     var pc = paired(condition, view, [state.scatterX, state.scatterY]);
     var x = pc.columns[0], y = pc.columns[1];
     var points = x.map(function (v, i) { return { x: v, y: y[i] }; });
     var lo = Math.min(S.percentile(x, 0.5), S.percentile(y, 0.5));
     var hi = Math.max(S.percentile(x, 99.5), S.percentile(y, 99.5));
     var unitLabel = ' (' + metric().unit + ')';
-    var cl = window.SharedChartLegend;
-    return {
+    return new Chart(canvas, {
       type: 'scatter',
       data: {
         datasets: [
-          { label: c.scatterNote ? '' : '', data: points, backgroundColor: withAlpha(colors.blue, 0.35), borderColor: withAlpha(colors.blue, 0.6), pointRadius: 2.5 },
+          { label: copy().colSeeds, data: points, backgroundColor: withAlpha(colors.blue, 0.35), borderColor: withAlpha(colors.blue, 0.6), pointRadius: 2.5 },
           { type: 'line', label: 'y = x', data: [{ x: lo, y: lo }, { x: hi, y: hi }], borderColor: colors.gray, borderDash: [6, 4], borderWidth: 1.5, pointRadius: 0 }
         ]
       },
@@ -530,18 +502,9 @@
           x: cl.buildLinearScale(unitById(view, state.scatterX).short + unitLabel, lo, hi),
           y: cl.buildLinearScale(unitById(view, state.scatterY).short + unitLabel, lo, hi)
         },
-        plugins: { legend: { display: false } }
+        plugins: { legend: cl.createLegendOptions({ display: false }) }
       })
-    };
-  }
-
-  function renderScatter(condition, view, ids) {
-    destroyChart('scatter');
-    renderScatterSelects(view, ids);
-    setText('scatter-note', copy().scatterNote);
-    var canvas = $('scatter-canvas');
-    if (!canvas || ids.length < 2 || !window.SharedChartLegend) return;
-    charts.scatter = new Chart(canvas.getContext('2d'), scatterConfig(condition, view));
+    });
   }
 
   // 08 Figure D.1 (right): change of P10 and of the best run against the reference, with the
@@ -567,22 +530,31 @@
     };
   }
 
-  function shiftConfig(condition, view, ids) {
+  function drawShift(canvas) {
+    var condition = currentCondition();
+    var view = viewOf(condition);
     var c = copy();
-    var colors = dataColors();
-    var sr = shiftRows(condition, view, ids);
-    var labels = sr.rows.map(function (r) { return unitById(view, r.id).short; });
     var cl = window.SharedChartLegend;
-    var band = function (sign) { return labels.map(function () { return sign * sr.half; }); };
-    return {
+    var colors = cl.getDataColors();
+    var sr = shiftRows(condition, view, selectedIds(view));
+    var labels = sr.rows.map(function (r) { return unitById(view, r.id).short; });
+    // One edge of the band. Both go from side to side of the chart, on an axis of their own that is not shown.
+    var edge = function (sign, fill) {
+      return {
+        label: c.shiftBand, data: [{ x: 0, y: sign * sr.half }, { x: 1, y: sign * sr.half }], xAxisID: 'band', fill: fill,
+        borderColor: withAlpha(colors.gray, 0.4), backgroundColor: withAlpha(colors.gray, 0.15), borderWidth: 1, pointRadius: 0, pointHitRadius: 0
+      };
+    };
+    return new Chart(canvas, {
       type: 'line',
       data: {
         labels: labels,
         datasets: [
-          { label: c.shiftBand, data: band(1), borderColor: withAlpha(colors.gray, 0.4), backgroundColor: withAlpha(colors.gray, 0.15), pointRadius: 0, fill: '+1', borderWidth: 1 },
-          { label: c.shiftBand, data: band(-1), borderColor: withAlpha(colors.gray, 0.4), pointRadius: 0, fill: false, borderWidth: 1 },
-          { label: c.shiftTail, data: sr.rows.map(function (r) { return r.tail; }), showLine: false, pointRadius: 6, pointHoverRadius: 7, borderColor: colors.blue, backgroundColor: colors.blue },
-          { label: c.shiftBest, data: sr.rows.map(function (r) { return r.best; }), showLine: false, pointRadius: 6, pointHoverRadius: 7, pointStyle: 'rectRot', borderColor: colors.yellow || colors.green, backgroundColor: colors.yellow || colors.green }
+          edge(1, '+1'),
+          edge(-1, false),
+          { label: c.shiftTail, data: sr.rows.map(function (r) { return r.tail; }), showLine: false, pointRadius: 5, pointHoverRadius: 6, borderColor: colors.blue, backgroundColor: colors.blue },
+          // Hollow and larger, to be seen when both changes are the same.
+          { label: c.shiftBest, data: sr.rows.map(function (r) { return r.best; }), showLine: false, pointRadius: 9, pointHoverRadius: 10, pointStyle: 'rectRot', borderWidth: 2, borderColor: colors.yellow, backgroundColor: 'transparent' }
         ]
       },
       options: cl.buildChartOptions({
@@ -590,32 +562,37 @@
         maintainAspectRatio: false,
         animation: false,
         scales: {
-          x: cl.buildCategoryScale(''),
-          y: cl.buildLinearScale(c.shiftAxis)
+          // With offset, the first and the last unit keep away from the edges, where their markers were cut.
+          x: cl.buildCategoryScale('', { offset: true, title: { display: false } }),
+          y: cl.buildLinearScale(c.shiftAxis),
+          band: { type: 'linear', display: false, min: 0, max: 1 }
         },
         plugins: {
           legend: cl.createLegendOptions({
-            position: 'bottom',
-            labels: { filter: function (item) { return item.datasetIndex !== 1; } }
+            display: false,
+            // The band has two lines, the upper one and the lower one, and only one entry.
+            onClick: function (_event, item, legend) {
+              var show = !legend.chart.isDatasetVisible(item.datasetIndex);
+              (item.datasetIndex === 0 ? [0, 1] : [item.datasetIndex]).forEach(function (index) {
+                legend.chart.setDatasetVisibility(index, show);
+              });
+              legend.chart.update();
+            },
+            labels: {
+              filter: function (item) { return item.datasetIndex !== 1; },
+              // The mark of each entry is the one of its series.
+              generateLabels: function (chart) {
+                return Chart.defaults.plugins.legend.labels.generateLabels(chart).map(function (item) {
+                  item.pointStyle = ['rect', 'rect', 'circle', 'rectRot'][item.datasetIndex];
+                  return item;
+                });
+              }
+            }
           }),
           tooltip: cl.createTooltipLabelOptions({ decimals: 2, valueSuffix: '%' })
         }
       })
-    };
-  }
-
-  function renderShift(condition, view, ids) {
-    destroyChart('shift');
-    var show = !isMnist();
-    toggle('shift-card', show);
-    var grid = document.querySelector('.xm-plot-grid');
-    if (grid) grid.classList.toggle('xm-plot-grid--single', !show);
-    if (!show) return;
-    setText('shift-note', copy().shiftNote);
-    var canvas = $('shift-canvas');
-    var others = ids.filter(function (id) { return id !== state.reference; });
-    if (!canvas || !others.length || !window.SharedChartLegend) return;
-    charts.shift = new Chart(canvas.getContext('2d'), shiftConfig(condition, view, ids));
+    });
   }
 
   // 08 Appendix D, per-seed results: each unit against the reference on their common seeds.
@@ -624,13 +601,19 @@
     toggle('perseed-block', show);
     if (!show) return;
     var c = copy();
-    setText('perseed-note', c.perSeedNote);
-    var table = $('perseed-table');
-    if (!table) return;
     var others = ids.filter(function (id) { return id !== state.reference; });
-    var cols = [c.colUnit, c.colN, c.colMaxDiff, c.colSdDiff, c.modeSpearman, c.colInteraction, c.colClose10, c.colShift,
-      c.colShiftPct, c.colWilcoxon, c.colPairedT, c.colCi90, c.colTost];
-    var head = '<thead><tr>' + cols.map(function (h) { return '<th scope="col">' + esc(h) + '</th>'; }).join('') + '</tr></thead>';
+    var groups = [
+      { cols: [c.colUnit, c.colN] },
+      { title: c.groupDiff, cols: [c.colMaxDiff, c.colSdDiff] },
+      { title: c.groupOrder, cols: [c.modeSpearman, c.colInteraction, c.colClose10] },
+      { title: c.groupShift, cols: [c.colShift, c.colShiftPct, c.colWilcoxon, c.colPairedT, c.colCi90] },
+      { title: c.groupEquivalent, cols: ['δ\u00a0=\u00a00.05', 'δ\u00a0=\u00a00.10'] }
+    ];
+    var head = '<thead><tr>' + groups.map(function (g) {
+      return g.title
+        ? '<th class="shared-th-cap shared-th-cap--edge-right" colspan="' + g.cols.length + '" scope="colgroup">' + esc(g.title) + '</th>'
+        : '<th class="shared-th-ghost" colspan="' + g.cols.length + '" aria-hidden="true"></th>';
+    }).join('') + '</tr>' + headCells([].concat.apply([], groups.map(function (g) { return g.cols; }))) + '</thead>';
     var rows = others.map(function (id) {
       var r = cached('ps|' + state.preset + '|' + condition.id + '|' + state.reference + '|' + id, function () {
         var pc = paired(condition, view, [state.reference, id]);
@@ -651,18 +634,26 @@
         fmtDiff(r.maxDiff) + '</td><td>' + fmt(r.sdDiff, 3) + '</td><td>' + fmt(r.rho, 3) +
         '</td><td>' + fmt(r.inter, 1) + '</td><td>' + fmt(r.close, 1) + '</td><td>' + fmtSigned(r.shift, 3) + '</td><td>' +
         fmtSigned(r.shiftPct, 1) + '</td><td>' + fmtP(r.wilcoxon) + '</td><td>' + fmtP(r.t) + '</td><td>[' +
-        fmtSigned(r.ci[0], 3) + ', ' + fmtSigned(r.ci[1], 3) + ']</td><td>' + (r.tost[0] ? c.yes : c.no) + ' / ' +
+        fmtSigned(r.ci[0], 3) + ', ' + fmtSigned(r.ci[1], 3) + ']</td><td>' + (r.tost[0] ? c.yes : c.no) + '</td><td>' +
         (r.tost[1] ? c.yes : c.no) + '</td></tr>';
     }).join('');
-    table.innerHTML = head + '<tbody>' + rows + '</tbody>';
+    $('perseed-table').innerHTML = head + '<tbody>' + rows + '</tbody>';
   }
 
   // ============================================================
   // TABLES OVER ALL CONDITIONS
   // ============================================================
 
+  // One row of column names. A name of a column of texts, other than the first, comes as { text: name }.
+  function headCells(cols) {
+    return '<tr>' + cols.map(function (h) {
+      var name = esc(h.text || h).replace(/\|[^|]+\|/g, '<span class="xm-abs">$&</span>');
+      return '<th scope="col"' + (h.text ? ' class="shared-cell-text"' : '') + '>' + name + '</th>';
+    }).join('') + '</tr>';
+  }
+
   function headRow(cols) {
-    return '<thead><tr>' + cols.map(function (h) { return '<th scope="col">' + esc(h) + '</th>'; }).join('') + '</tr></thead>';
+    return '<thead>' + headCells(cols) + '</thead>';
   }
 
   // 06 Table 12: over the seeds trained in every cell of each model.
@@ -712,12 +703,12 @@
           for (var i = 0; i < a.length; i += 1) md = Math.max(md, Math.abs(x[i] - a[i]));
           return { n: a.length, md: md, rho: S.spearman(a, x), t0: S.tailStat(a, tail()), t1: S.tailStat(x, tail()), m0: S.mean(a), m1: S.mean(x) };
         });
-        rows.push('<tr><th scope="row">' + esc(cond.label) + '</th><td>' + esc(u.short) + ' / ' + esc(ref) + '</td><td>' + r.n + '</td><td>' +
+        rows.push('<tr><th scope="row">' + esc(cond.label) + '</th><td class="shared-cell-text">' + esc(u.short) + ' / ' + esc(ref) + '</td><td>' + r.n + '</td><td>' +
           fmtDiff(r.md) + '</td><td>' + fmt(r.rho, 4) + '</td><td>' + fmt(r.t0, 3) + '</td><td>' +
           fmt(r.t1, 3) + '</td><td>' + fmt(r.m0, 3) + '</td><td>' + fmt(r.m1, 3) + '</td></tr>');
       });
     });
-    return headRow([c.colCondition, c.colUnit, c.colN, c.colMaxDiff, c.modeSpearman, c.colTailRef, c.colTailUnit, c.colMeanRef,
+    return headRow([c.colCondition, { text: c.colUnit }, c.colN, c.colMaxDiff, c.modeSpearman, c.colTailRef, c.colTailUnit, c.colMeanRef,
       c.colMeanUnit]) + '<tbody>' + rows.join('') + '</tbody>';
   }
 
@@ -769,23 +760,12 @@
 
   function renderStudy() {
     var c = copy();
-    var table = $('study-table');
-    var extra = '';
-    if (isMnist()) {
-      setText('study-table-title', c.rangeTitle);
-      setText('study-note', c.rangeNote);
-      if (table) table.innerHTML = rangeTable();
-    } else if (isFragile()) {
-      setText('study-table-title', c.floorTitle);
-      setText('study-note', c.floorNote);
-      if (table) table.innerHTML = floorTable();
-      extra = withinPathsText();
-    } else {
-      setText('study-table-title', c.stableTitle);
-      setText('study-note', c.stableNote);
-      if (table) table.innerHTML = stableTable();
-    }
-    setText('study-extra', extra);
+    var kind = isMnist() ? 'range' : (isFragile() ? 'floor' : 'stable');
+    setText('study-table-title', c[kind + 'Title']);
+    setText('study-note', c[kind + 'Note']);
+    $('study-table').innerHTML = { range: rangeTable, floor: floorTable, stable: stableTable }[kind]();
+    toggle('study-extra', isFragile());
+    if (isFragile()) setText('study-extra', withinPathsText());
     renderTransfer();
   }
 
@@ -795,14 +775,12 @@
     toggle('transfer-block', show);
     if (!show) return;
     var c = copy();
-    setText('transfer-note', c.transferNote);
-    var n = Number(($('transfer-replicates') || {}).value) || 10000;
-    var res = state.transfer[n];
+    var res = state.transfer[$('transfer-replicates').value];
     var table = $('transfer-table');
-    if (!table) return;
     var labels = ['colMean', 'colMedian', null, null, null, 'colBest'];
     var head = headRow([c.colModel].concat(S.TRANSFER_STATS.map(function (st, k) { return labels[k] ? c[labels[k]] : st.toUpperCase(); })));
-    if (!res) { table.innerHTML = head; return; }
+    toggle('transfer-table-wrap', !!res);
+    if (!res) { table.innerHTML = ''; return; }
     var rows = data().conditions.map(function (cond) {
       var p = res[cond.id];
       return '<tr><th scope="row">' + esc(cond.label) + '</th>' + S.TRANSFER_STATS.map(function (st) {
@@ -817,16 +795,14 @@
   }
 
   function runTransfer() {
-    var c = copy();
     var input = $('transfer-replicates');
-    var n = Math.max(1000, Math.min(40000, Math.round(Number(input && input.value) || 10000)));
-    if (input) input.value = n;
+    var n = Math.max(1000, Math.min(40000, Math.round(Number(input.value) || 10000)));
+    input.value = n;
     if (state.transfer[n]) { renderTransfer(); return; }
-    var status = $('transfer-status');
     var btn = $('transfer-run');
     var conds = data().conditions;
     var out = {};
-    if (btn) btn.disabled = true;
+    btn.disabled = true;
     var total = conds.reduce(function (s, cond) { return s + cond.units.length * cond.seeds.length; }, 0);
     var doneWeight = 0;
     var chain = Promise.resolve();
@@ -840,10 +816,7 @@
           nBoot: n,
           lowerIsBetter: metric().lowerIsBetter,
           onProgress: function (f) {
-            if (status) {
-              status.classList.add('is-busy');
-              status.textContent = c.computing(Math.round(100 * (doneWeight + f * weight) / total));
-            }
+            transferStatus.show('computing', Math.round(100 * (doneWeight + f * weight) / total), { busy: true });
           }
         }).then(function (r) {
           out[cond.id] = r;
@@ -853,8 +826,8 @@
     });
     chain.then(function () {
       state.transfer[n] = out;
-      if (status) { status.classList.remove('is-busy'); status.textContent = copy().done; }
-      if (btn) btn.disabled = false;
+      transferStatus.show('done', null, { type: 'ok' });
+      btn.disabled = false;
       renderTransfer();
     });
   }
@@ -867,14 +840,23 @@
     var condition = currentCondition();
     var view = viewOf(condition);
     var ids = selectedIds(view);
+    setText('selected-title', copy().selectedTitle + ': ' + condition.label);
     renderReferenceSelect(view);
-    renderHist(condition, view, ids);
+    renderChart('runs');
     renderSummary(condition, view, ids);
-    renderMatrix(condition, view, ids);
-    renderShares(condition, view, ids);
-    renderScatter(condition, view, ids);
-    renderShift(condition, view, ids);
-    renderPerSeed(condition, view, ids);
+    var isPair = ids.length > 1;
+    toggle('pair-results', isPair);
+    toggle('pair-note', !isPair);
+    if (isPair) {
+      renderMatrix(condition, view, ids);
+      renderShares(condition, view, ids);
+      renderScatterSelects(view, ids);
+      renderChart('scatter');
+      toggle('shift-card', !isMnist());
+      if (!isMnist()) renderChart('shift');
+      renderPerSeed(condition, view, ids);
+    }
+    chartWindow.redraw();
   }
 
   function renderData() {
@@ -893,73 +875,11 @@
     renderStudy();
   }
 
-  // With its own onApplyLanguage, the shell leaves the title, subtitle, and intro to the page.
-  function applyStaticTexts() {
-    var c = copy();
-    if (c.pageTitle) document.title = c.pageTitle;
-    setText('site-subtitle', c.subtitle);
-    setText('intro-title', c.introTitle);
-    setText('intro-text', c.introText);
-    var preset = presetConfig(state.preset);
-    setText('units-label', c[preset.unitsKey]);
-    setText('btn-all', c.selectAll);
-    setText('btn-clear', c.clearSelection);
-    setText('reference-label', c.referenceLabel);
-    setText('hist-title', c.histTitle);
-    ['btn-expand-hist', 'btn-expand-scatter', 'btn-expand-shift'].forEach(function (id) { setText(id, c.expand); });
-    setText('btn-close-chart-modal', c.close);
-    setText('selected-title', c.selectedTitle);
-    setText('summary-title', c.summaryTitle);
-    setText('matrix-title', c.matrixTitle);
-    setText('scatter-title', c.scatterTitle);
-    setText('scatter-x-label', c.scatterX);
-    setText('scatter-y-label', c.scatterY);
-    setText('shift-title', c.shiftTitle);
-    setText('perseed-title', c.perSeedTitle);
-    setText('study-title', c.studyTitle);
-    setText('transfer-title', c.transferTitle);
-    setText('transfer-replicates-label', c.transferReplicates);
-    setText('transfer-run', c.transferRun);
-  }
-
+  // The page has the fixed texts. These depend on the study, the condition, or the units.
   function applyLanguage() {
-    applyStaticTexts();
     renderPresetTabs();
     renderContext();
-    if (state.failed[state.preset]) setStatus(copy().loadError, 'error');
     renderData();
-  }
-
-  // ============================================================
-  // MODAL
-  // ============================================================
-
-  function openChartModal(kind) {
-    var overlay = $('chart-modal-overlay');
-    var canvas = $('chart-modal-canvas');
-    if (!overlay || !canvas || !data()) return;
-    closeChartModal();
-    var condition = currentCondition();
-    var view = viewOf(condition);
-    var ids = selectedIds(view);
-    var c = copy();
-    var titles = { hist: c.histTitle, scatter: c.scatterTitle, shift: c.shiftTitle };
-    setText('chart-modal-title', titles[kind] + ' · ' + condition.label);
-    overlay.classList.remove('hidden');
-    document.body.style.overflow = 'hidden';
-    if (kind === 'hist') charts.modal = buildHistChart(canvas, view, ids);
-    else if (kind === 'scatter' && ids.length >= 2) charts.modal = new Chart(canvas.getContext('2d'), scatterConfig(condition, view));
-    else if (kind === 'shift') charts.modal = new Chart(canvas.getContext('2d'), shiftConfig(condition, view, ids));
-    if (charts.modal && window.SharedChartInteractions) {
-      window.SharedChartInteractions.attach({ canvas: canvas, getChart: function () { return charts.modal; } });
-    }
-  }
-
-  function closeChartModal() {
-    destroyChart('modal');
-    var overlay = $('chart-modal-overlay');
-    if (overlay) overlay.classList.add('hidden');
-    document.body.style.overflow = '';
   }
 
   // ============================================================
@@ -982,62 +902,48 @@
     });
     $('scatter-x').addEventListener('change', function (e) { state.scatterX = e.target.value; renderSelection(); });
     $('scatter-y').addEventListener('change', function (e) { state.scatterY = e.target.value; renderSelection(); });
+    window.SharedUiCore.bindSegmented('matrix-modes', function (mode) {
+      state.matrixMode = mode;
+      var condition = currentCondition();
+      var view = viewOf(condition);
+      renderMatrix(condition, view, selectedIds(view));
+    });
     $('transfer-run').addEventListener('click', runTransfer);
     $('transfer-replicates').addEventListener('change', renderTransfer);
-    document.querySelectorAll('[data-step-target]').forEach(function (btn) {
-      btn.addEventListener('click', function () {
-        var input = $(btn.getAttribute('data-step-target'));
-        if (!input) return;
-        var next = (Number(input.value) || 0) + Number(btn.getAttribute('data-step') || 0);
-        if (input.min !== '') next = Math.max(Number(input.min), next);
-        if (input.max !== '') next = Math.min(Number(input.max), next);
-        input.value = next;
-        input.dispatchEvent(new Event('change'));
+    // The button of each card and its chart open the window, whose title is the one of the card.
+    Object.keys(DRAW).forEach(function (key) {
+      function open() {
+        chartWindow.open({
+          title: function () { return $(key + '-title').textContent + ' · ' + currentCondition().label; },
+          draw: DRAW[key]
+        });
+      }
+      $('btn-expand-' + key).addEventListener('click', open);
+      window.SharedChartInteractions.attach({
+        canvas: $(key + '-canvas'),
+        getChart: function () { return charts[key]; },
+        onActivate: open,
+        readonly: true
       });
     });
-    [['btn-expand-hist', 'hist'], ['btn-expand-scatter', 'scatter'], ['btn-expand-shift', 'shift']].forEach(function (pair) {
-      var btn = $(pair[0]);
-      if (btn) btn.addEventListener('click', function () { openChartModal(pair[1]); });
-    });
-    $('btn-close-chart-modal').addEventListener('click', closeChartModal);
-    document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeChartModal(); });
   }
 
   function init() {
-    if (!S || !window.StatMlvaUiCore || !window.CrossMachineI18n) {
-      console.error('[CrossMachine] Missing dependencies.');
-      return;
-    }
+    chartWindow = window.SharedChartInteractions.createWindow('chart-modal-overlay');
     bindEvents();
-    shell = window.StatMlvaPageShell ? window.StatMlvaPageShell.initToolPage({
-      toolTitle: 'Replication Across Machines',
+    shell = window.SharedToolPageShell.initToolPage({
       toolId: 'CrossMachine',
-      fallbackLang: 'en',
       i18nApi: window.CrossMachineI18n,
-      relatedWorkSourceUrl: '/mlv-tools/assets/related-work.json',
-      publicationsSourceUrl: window.PUBLICATIONS_SOURCE_URL || 'https://enheragu.github.io/publications-data.json',
       onApplyLanguage: function (_copy, lang) {
         state.lang = lang;
         applyLanguage();
       },
-      onApplyTheme: function (theme) {
-        if (window.SharedUiCore && typeof window.SharedUiCore.setThemeForDocument === 'function') {
-          window.SharedUiCore.setThemeForDocument(theme, { themeButtonId: 'btn-theme', syncDataTheme: true });
-        } else {
-          document.body.classList.toggle('dark', theme === 'dark');
-        }
+      onApplyTheme: function () {
         if (data()) renderSelection();
       }
-    }) : null;
-    if (shell) {
-      state.lang = shell.lang;
-      shell.applyTheme();
-    }
+    });
     selectPreset(state.preset);
   }
 
-  window.CrossMachineApp = { closeChartModal: closeChartModal };
-
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
-  else init();
+  document.addEventListener('DOMContentLoaded', init);
 })();

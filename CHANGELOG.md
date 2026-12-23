@@ -11,6 +11,18 @@ Versioning note: minor releases mark visible feature jumps; patch releases cover
 maintenance updates, including text and style polish that does not change behavior.
 
 ## [Unreleased]
+- UI: all the pages use the same pieces of the shared theme (chart cards and their windows, tables, tabs, run button, notices), so they look and behave alike, also on phones, with the keyboard, and in the dark theme.
+- UI: the architecture diagrams of the Model & Data Inspector are part of the page, instead of drawings of an external library. They follow the language of the page, fit on phones, and need much less to download.
+- UI: Standardizing Comparisons tells apart the percentiles that it computes from the ones that it shows, and the charts side by side share their vertical scale, so that they can be compared by eye.
+- Bugfix: on phones, the tabs made several pages wider than the screen, which left the menu and the chart windows partly out of it, and the cards of the decision trees overlapped.
+- Bugfix: when a computation failed, for example without connection, the tools asked to start a local API, and trying again could fail until the page was reloaded. They now say what happened and can compute again.
+- Bugfix: Standardizing Comparisons said that it had finished while the normality table was still empty, and kept the curves of the previous selection when going back to one already computed.
+- Bugfix: the histograms piled up the runs beyond their axis in the last bar, which looked like a second peak. They now leave them out and say how many they are.
+- Bugfix: after a change of language, the summary of a computation stayed in the previous one.
+- Bugfix: the link to report a problem asked for a form that the repository did not have. It now opens a short one, with the address of the page already filled in.
+- Bugfix: the links to the Model & Data Inspector and to the About page were shared without their preview image.
+- Docs: Ablation Tests and Standardizing Comparisons describe the data of their MNIST and detection cases, which had a placeholder text.
+- Refactor: the landing page, the menu, and the sitemap come from one list of tools, so a new tool appears in all of them at once.
 - Feature: the About page shows the projects that fund the research behind the tool, with their periods and the funder logos, and every other page names them in one line at the bottom, with a link to the About page.
 - Docs: a *Studies and data* section in the README, with the two studies whose results the tools show, the code that exports their data, their data deposits and the tetera library, which implements the same methods.
 - Docs: acknowledgments in the README, with the projects that fund the work (PID2023-149575OB-I00 and CIPROM/2024/8), the research group where it is developed, and a strip with the project periods and logos, as the funders ask for in the dissemination of results.

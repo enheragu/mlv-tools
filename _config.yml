@@ -1,4 +1,4 @@
-title: mlv-tools
+title: MLV Tools
 url: https://enheragu.github.io
 baseurl: /mlv-tools
 
@@ -7,49 +7,39 @@ plugins:
 
 remote_theme: enheragu/tool-pages-theme
 
-shared_assets_base: /mlv-tools/assets/shared
+google_analytics: G-3ZY4LBWQB3
 
-defaults:
-  - scope:
-      path: ""
-      type: pages
-    values:
-      lang: en
-      compact_mode: true
-      project: mlv-tools
-      tool_name: MLV Tools
-      analytics_measurement_id: G-3ZY4LBWQB3
-      intro_inline_cite: true
-      footer_related_contextual: true
-      with_tools_nav: true
-      with_analysis_panels: true
-      with_chart_interactions: true
-      with_publication_ui: true
-  - scope:
-      path: "model-inspector"
-    values:
-      header_supertitle: MLV Tools
-  - scope:
-      path: "replication-and-comparison"
-    values:
-      header_supertitle: MLV Tools
-  - scope:
-      path: "ablation-tests"
-    values:
-      header_supertitle: MLV Tools
-  - scope:
-      path: "standardizing-comparisons"
-    values:
-      header_supertitle: MLV Tools
-  - scope:
-      path: "cross-machine"
-    values:
-      header_supertitle: MLV Tools
+# The tools of this site, in the order of the landing page and of the menu. They are written only here: the cards of the
+# landing page, the menu, the sitemap, and the name of the site over the title of each tool come from this list
+# (tool-pages-theme, widgets/widget_tool_cards.html). The picture of a card is the assets/og-image(-light).svg of its tool.
+tools_title_en: ML variance analysis
+tools_title_es: Análisis de varianza ML
+tools:
+  - path: /model-inspector/
+    name: Model & Data Inspector
+    text_en: "Browse architecture diagrams, parameter counts, and dataset reference for each model evaluated in the study."
+    text_es: "Consulta diagramas de arquitectura, número de parámetros y datos de los datasets de cada modelo evaluado en el estudio."
+  - path: /replication-and-comparison/
+    name: Replication and Comparison
+    text_en: "Compare repeated-run metric distributions, inspect fitted normals, and estimate rank inversion probabilities under single-run sampling."
+    text_es: "Compara las distribuciones de las métricas en ejecuciones repetidas, inspecciona las normales ajustadas y estima la probabilidad de que una sola ejecución invierta el ranking."
+  - path: /ablation-tests/
+    name: Ablation Tests
+    text_en: "Evaluate which model components really matter under repeated runs, controlling for variance and ranking instability."
+    text_es: "Evalúa con ejecuciones repetidas qué componentes del modelo aportan realmente, teniendo en cuenta la varianza y la inestabilidad del ranking."
+  - path: /standardizing-comparisons/
+    name: Standardizing Comparisons
+    text_en: "Define consistent comparison protocols so model rankings are fair, reproducible, and less sensitive to variance artifacts."
+    text_es: "Define protocolos de comparación consistentes para que los rankings sean justos, reproducibles y menos sensibles a la varianza."
+  - path: /cross-machine/
+    name: Replication Across Machines
+    text_en: "Check which results of repeated runs carry over to other GPUs, CPUs, and software stacks, with the cross-machine data of the articles."
+    text_es: "Comprueba qué resultados de los runs repetidos se mantienen en otras GPU, CPU y stacks de software, con los datos entre máquinas de los artículos."
+about_path: /about/
 
 # Funding block (tool-pages-theme, widgets/widget_funding.html): full on the About page, one line in the footer.
 # Same projects as the funding strip of the README (latex_docs/999_herramientas/franja_financiacion).
 funding:
-  about_path: /about/
   developed_at: [i3e_umh, arvc]
   text_en: "This work is part of the project PID2023-149575OB-I00, funded by MICIU/AEI/10.13039/501100011033 and by FEDER, UE. It is also part of the project CIPROM/2024/8, funded by Generalitat Valenciana, Conselleria de Educación, Cultura, Universidades y Empleo (program PROMETEO 2025)."
   text_es: "Este trabajo forma parte del proyecto PID2023-149575OB-I00, financiado por MICIU/AEI/10.13039/501100011033 y por FEDER, UE, y del proyecto CIPROM/2024/8, financiado por la Generalitat Valenciana, Conselleria de Educación, Cultura, Universidades y Empleo (programa PROMETEO 2025)."

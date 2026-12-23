@@ -1,21 +1,16 @@
 ---
 layout: tool_document
-redirect_path: /mlv-tools/replication-and-comparison
 meta_description: Analyze metric variance, normal overlap, and rank inversion probability from repeated ML runs.
-webapp_description: Analyze metric variance, normal overlap, and rank inversion probability from repeated ML runs.
+header_subtitle: Estimate ranking instability caused by variance overlap
+intro_title: Single-run scores can invert the true ranking
+intro_text: "When performance distributions overlap, choosing the best model from a single run can be misleading. Even among standard MNIST classifiers, misranking probabilities of up to 31% have been observed. Select a case, compare the distributions of its models, and use Monte Carlo and Bootstrap simulations to estimate the probability of ending up with a suboptimal model from a few runs (Section 3.2 of \\cite{heredia2026variance_analysis_ml}). Most cases vary a single source of randomness. The variance-sources case varies two, initialization and data order, and splits the spread between them."
 with_checkbox_list: true
+with_table_sort: true
+with_sim_status: true
 with_chart_legend: true
 with_histogram_chart: true
 with_pyodide_runtime: true
-header_title: Replication and Comparison
-header_subtitle: Estimate ranking instability caused by variance overlap
-intro_title: Single-run scores can invert true ranking
-intro_text: Load repeated-run metrics, inspect the distribution of each model, and estimate the probability that N runs per model, summarized by their best result or by their mean, rank the models in a different order than all their runs do.
-intro_inline_cite: true
-footer_report_enabled: true
-footer_report_label: Report problem
-footer_credits:
-  - role: author
+with_chart_interactions: true
 custom_css:
   - /mlv-tools/assets/tool-core/mlva/comparison-shell.css
   - css/style.css
@@ -26,132 +21,80 @@ custom_js:
   - /mlv-tools/assets/normality-core.js
   - /mlv-tools/assets/tool-core/mlva/pyodide-analysis.js
   - /mlv-tools/assets/tool-core/mlva/simulation-core.js
-  - /mlv-tools/assets/tool-core/mlva/page-shell.js
   - /mlv-tools/assets/tool-core/mlva/comparison-i18n-core.js
   - /mlv-tools/assets/tool-core/mlva/comparison-app-core.js
   - js/tool-config.js
   - js/i18n.js
-  - /mlv-tools/assets/publications-config.js
   - js/bootstrap.js
   - js/variance-decomposition.js
 ---
-<!--THEME_BODY-->
   <div class="content-shell">
 
     <section class="shared-tabbed-stack shared-tabbed-shell shared-tabbed-shell-lg shared-tabbed-shell-strip">
-      <div id="preset-tabs" class="shared-tablist shared-tablist-joined shared-tablist-fill" role="tablist" aria-label="Use-case preset"></div>
+      <div id="preset-tabs" class="shared-tablist shared-tablist-joined shared-tablist-fill" role="tablist" aria-label="Use-case preset" data-i18n-aria-label="presetLabel"></div>
       <div class="shared-tabbed-panel">
-        <p id="case-context-note" class="case-context-note" data-inline-cite>MNIST case uses repeated-run metrics generated externally; detection case uses multispectral fusion pipelines from a dedicated utility repository.</p>
-        <main>
-          <div class="controls-grid shared-controls-grid">
-            <section class="metric-scope-block shared-tabbed-shell shared-tabbed-shell-lg shared-tabbed-shell-strip">
-              <div id="metric-tabs" class="shared-tablist shared-tablist-joined" role="tablist" aria-label="Metric"></div>
-              <div class="shared-tabbed-panel">
-                <div class="models-head-row panel-block">
-                  <h3 class="models-title-inline shared-card-title"><span id="config-title">Data setup</span> · <span id="models-label">Models</span></h3>
-                  <div class="shared-segmented-group shared-segmented-sm" role="group" aria-label="Model selection actions" data-i18n-aria="modelSelectionAria">
-                    <button id="btn-all" class="btn-ghost btn-sm" type="button">Select all</button>
-                    <button id="btn-clear" class="btn-ghost btn-sm" type="button">Clear</button>
-                  </div>
-                </div>
-                <div class="panel-block checkbox-wrapper checkbox-wrapper--models selector-block--framed">
-                  <div id="model-list" class="checkbox-list checkbox-list--models"></div>
-                </div>
-                <section class="sim-config-block shared-sim-setup-block shared-controls-row" aria-labelledby="sim-config-title">
-                  <h3 id="sim-config-title" class="shared-plot-title">Simulation setup</h3>
-                  <p id="sim-config-text" class="sim-method-copy">Configure trial counts for Monte Carlo and Bootstrap before running the results.</p>
-                  <div class="select-row">
-                    {% include mlva/widget_stepper_input.html
-                      input_id='mc-trials-input'
-                      label_id='mc-trials-label'
-                      label_text='Monte Carlo simulations'
-                      min=200 max=300000 step=100 value=40000 delta=500
-                    %}
-                    {% include mlva/widget_stepper_input.html
-                      input_id='bs-trials-input'
-                      label_id='bs-trials-label'
-                      label_text='Bootstrap resamples'
-                      min=200 max=300000 step=100 value=40000 delta=500
-                    %}
-                  </div>
-                  <div class="select-row">
-                    {% include mlva/widget_stepper_input.html
-                      input_id='shapiro-ties-input'
-                      label_id='shapiro-ties-label'
-                      label_text='Shapiro–Wilk draws without ties'
-                      min=0 max=20000 step=100 value=200 delta=100
-                    %}
-                  </div>
-                  <button id="run-sim" class="btn-primary btn-block" type="button">Compute results</button>
-                  <p id="sim-progress" class="sim-progress hint shared-status-hint" aria-live="polite"></p>
-                </section>
-              </div>
-            </section>
+        <p id="case-context-note" class="shared-text-body" data-inline-cite></p>
+        <div class="controls-grid shared-controls-grid">
+          {% include mlva/widget_comparison_setup.html %}
 
-            {% include widgets/widget_plot_card.html
-              id_key='chart'
-              title='Histogram + fitted normal'
-            %}
-          </div>
-
-        </main>
+          {% include widgets/widget_plot_card.html
+            id_key='chart'
+            title='Histogram + fitted normal'
+            legend_id='distribution-legend'
+          %}
+        </div>
       </div>
     </section>
 
-  <section id="variance-decomposition-section" class="panel card prechecks-card widget-box-accent hidden">
+  <section id="variance-decomposition-section" class="panel card hidden">
     <h2 id="vardecomp-title" class="shared-intro-title" data-i18n="vardecompTitle">Variance sources</h2>
-    <p id="vardecomp-intro" class="results-note"></p>
+    <p class="shared-text-body" data-i18n="vardecompIntro">Each cell is the error (MSE×100) of one run, for one pair of initialization and data-order seeds. The map shows horizontal bands when initialization drives the spread, vertical bands when data order does, and a uniform speckle when the two interact. The percentages above each map quantify that split. They are the variance components of a two-way random-effects model, estimated from the expected mean squares as in the CPC18 article: init (rows), order (columns), and their interaction (the remainder). The same two seeds always give the same value, so the remainder is pure interaction, not noise. The slicing table below gives the matching magnitudes (σ) in MSE×100.</p>
     <div id="vardecomp-grids" class="vardecomp-grid"></div>
     <div id="vardecomp-slicing" class="vardecomp-slicing"></div>
   </section>
+  </div>
 
   <section id="results-section" class="hidden">
     {% include widgets/widget_section_heading.html
-      title_id='results-title'
       title='Results'
-      emphasis='strong'
+      title_i18n_key='resultsTitle'
     %}
-    <div id="results-output-block" class="results-output hidden">
-      {% include mlva/widget_model_summary_panel.html
-        sort_enabled=true
-        sortable_columns='best,mean,p90'
-      %}
+    <div class="results-output">
+      {% include mlva/widget_model_summary_panel.html %}
 
       {% include mlva/widget_normality_panel.html %}
 
       {% capture official_results_body %}
-        <p id="results-method-note" class="results-note">Monte Carlo samples from fitted normals; Bootstrap samples from empirical data with replacement.</p>
+        <p class="shared-text-body" data-i18n="resultsMethodNote">For each sample size N, the table shows the probability that N runs per model rank the models in a different order than all their runs do. Each model is summarized either by the best of its N runs, compared with the order of the best runs, or by their mean, compared with the order of the means. With the mean, this probability falls as N grows, although slowly when the means are close compared with the spread of the runs. With the best run, it can stay high when the model with the lower mean has the larger spread, because the best of several runs grows faster for the more dispersed distribution. The best result alone may therefore not be a dependable reference for comparison.</p>
         <div id="sim-output" class="shared-stat-chip"></div>
         {% include mlva/widget_sim_results_table.html %}
       {% endcapture %}
       {% include widgets/widget_content_box.html
-        panel_class='panel card official-results-card'
-        title='Results'
+        title='Probability of getting wrong conclusions'
         title_id='official-results-title'
+        title_i18n_key='officialResultsTitle'
         title_tone='accent'
         body=official_results_body
       %}
     </div>
   </section>
-  </div>
 
-  <div id="chart-modal-overlay" class="chart-modal-overlay hidden" onclick="event.target===this && window.ReplicationComparisonApp?.closeChartModal?.()">
-    <div class="chart-modal" onclick="event.stopPropagation()">
-      <div class="chart-modal-head">
-        <h3 id="chart-modal-title" class="shared-plot-modal-title">Histogram + fitted normal</h3>
-        <button id="btn-close-chart-modal" class="btn-outline btn-chart-close" type="button">Close</button>
-      </div>
-      <canvas id="distribution-chart-modal"></canvas>
-    </div>
-  </div>
+  {% include widgets/widget_modal.html
+    overlay_id='chart-modal-overlay'
+    canvas_id='distribution-chart-modal'
+  %}
 
-  <div id="vardecomp-modal-overlay" class="chart-modal-overlay hidden">
-    <div class="chart-modal" onclick="event.stopPropagation()">
-      <div class="chart-modal-head">
-        <h3 id="vardecomp-modal-title" class="shared-plot-modal-title" data-i18n="vardecompModalTitle">Variance heatmap</h3>
-        <button id="vardecomp-modal-close" class="btn-outline btn-chart-close" type="button" data-i18n="close">Close</button>
-      </div>
+  {% capture vardecomp_modal_body %}
+    <div id="vardecomp-modal-body" class="vardecomp-modal-body">
       <canvas id="vardecomp-modal-canvas"></canvas>
+      <div id="vardecomp-modal-key" class="vardecomp-key"></div>
     </div>
-  </div>
+  {% endcapture %}
+  {% include widgets/widget_modal.html
+    overlay_id='vardecomp-modal-overlay'
+    title_id='vardecomp-modal-title'
+    close_id='vardecomp-modal-close'
+    modal_class='chart-modal--fit'
+    body=vardecomp_modal_body
+  %}
 

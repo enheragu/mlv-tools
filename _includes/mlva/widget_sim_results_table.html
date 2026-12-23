@@ -1,22 +1,17 @@
 {% comment %}
-  MLVA simulation results table: Monte Carlo and Bootstrap columns for the best and the mean of N runs
-  (the ablation tool replaces the header with its own).
-  The table body is populated by JS; column header text is translated at runtime.
-  Params:
-    aria_describedby — id of the element that labels this table (optional,
-                       defaults to 'official-results-title')
+  Table with the probability of a wrong order of the models, with each of them summarized by the best of its N runs
+  and by their mean, as in the tables of the MNIST article. comparison-app-core.js fills it.
 {% endcomment %}
-{% assign aria_by = include.aria_describedby | default: 'official-results-title' %}
-<div class="results-table-wrap shared-results-table-wrap shared-results-table-wrap--raised-head">
-  <table class="results-table shared-results-table shared-results-table--head-center shared-results-table--num shared-results-table--zebra shared-results-table--hover shared-results-table--cap-right" aria-describedby="{{ aria_by }}">
+<div class="shared-results-table-wrap shared-results-table-wrap--raised-head">
+  <table class="shared-results-table shared-results-table--head-center shared-results-table--num shared-results-table--zebra shared-results-table--hover shared-results-table--cap-right" aria-labelledby="official-results-title">
     <thead>
       <tr>
-        <th class="shared-th-ghost" colspan="1" aria-hidden="true"></th>
-        <th class="shared-th-cap shared-th-cap--edge-right" colspan="2" scope="colgroup" title="p(!correct order)">Best of N runs</th>
-        <th class="shared-th-cap shared-th-cap--edge-right" colspan="2" scope="colgroup" title="p(!correct order)">Mean of N runs</th>
+        <th class="shared-th-ghost" aria-hidden="true"></th>
+        <th class="shared-th-cap shared-th-cap--edge-right" colspan="2" scope="colgroup" title="p(!correct order)" data-i18n="thBestOfN" data-i18n-title="thPWrongGroup">Best of N runs</th>
+        <th class="shared-th-cap shared-th-cap--edge-right" colspan="2" scope="colgroup" title="p(!correct order)" data-i18n="thMeanOfN" data-i18n-title="thPWrongGroup">Mean of N runs</th>
       </tr>
       <tr>
-        <th id="th-n" scope="col">N samples/model</th>
+        <th scope="col" data-i18n="thSamples">N samples/model</th>
         <th scope="col">Monte Carlo</th>
         <th scope="col">Bootstrap</th>
         <th scope="col">Monte Carlo</th>

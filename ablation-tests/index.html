@@ -1,190 +1,116 @@
 ---
 layout: tool_document
-redirect_path: /mlv-tools/ablation-tests
 meta_description: Compare component variants under repeated training runs and estimate uncertainty over model ranking.
-webapp_description: Compare component variants under repeated training runs and estimate uncertainty over model ranking.
+header_subtitle: Compare component variants under repeated training runs
+intro_title: Sequential ablations can miss the true optimum
+intro_text: "Sequential ablation tests assume that each hyperparameter can be optimized independently. This overlooks two problems. When hyperparameters interact, the effect of each one depends on the values of the others. When seed consistency is low, the best seed under one combination may not be the best under another. Together, they can make the ablation miss the true optimum in over 50% of the cases from some starting points. This tool shows the interactions and the overlap between configurations, and estimates the probability of reaching the best one from each starting point (Section 3.3 of \\cite{heredia2026variance_analysis_ml})."
 with_checkbox_list: true
+with_table_sort: true
+with_sim_status: true
 with_histogram_chart: true
 with_chart_legend: true
 with_pyodide_runtime: true
-header_title: Ablation Tests
-header_subtitle: Compare component variants under repeated training runs
-intro_title: Sequential ablations can miss the true optimum
-intro_text: Measure the effect of each component on the metric, and check whether that change persists across repeated training runs.
-footer_report_enabled: true
-footer_report_label: Report problem
-footer_credits:
-  - role: author
+with_chart_interactions: true
 custom_css:
   - /mlv-tools/assets/tool-core/mlva/comparison-shell.css
   - css/style.css
-intro_inline_cite: true
 custom_js:
   - https://cdn.jsdelivr.net/npm/chart.js@4/dist/chart.umd.min.js
-  - /mlv-tools/assets/publications-config.js
   - /mlv-tools/assets/tool-core/tool-core.js
   - /mlv-tools/assets/tool-core/mlva/ui-core.js
   - /mlv-tools/assets/normality-core.js
   - /mlv-tools/assets/tool-core/mlva/pyodide-analysis.js
   - /mlv-tools/assets/tool-core/mlva/simulation-core.js
-  - /mlv-tools/assets/tool-core/mlva/page-shell.js
   - /mlv-tools/assets/tool-core/mlva/comparison-i18n-core.js
   - /mlv-tools/assets/tool-core/mlva/comparison-app-core.js
   - js/tool-config.js
   - js/i18n.js
   - js/bootstrap.js
+  - js/decision-tree.js
   - js/interaction-plot.js
   - js/seed-percentile-plot.js
 ---
-<!--THEME_BODY-->
   <div class="content-shell">
     <section class="shared-tabbed-stack shared-tabbed-shell shared-tabbed-shell-lg shared-tabbed-shell-strip">
-      <div id="preset-tabs" class="shared-tablist shared-tablist-joined shared-tablist-fill" role="tablist" aria-label="Use-case preset"></div>
+      <div id="preset-tabs" class="shared-tablist shared-tablist-joined shared-tablist-fill" role="tablist" aria-label="Use-case preset" data-i18n-aria-label="presetLabel"></div>
       <div class="shared-tabbed-panel">
-        <p id="case-context-note" class="case-context-note" data-inline-cite>MNIST case uses repeated-run metrics generated externally; detection case uses multispectral fusion pipelines from a dedicated utility repository.</p>
-        <main>
-          <div class="controls-grid shared-controls-grid">
-            <section class="metric-scope-block shared-tabbed-shell shared-tabbed-shell-lg shared-tabbed-shell-strip">
-              <div id="metric-tabs" class="shared-tablist shared-tablist-joined" role="tablist" aria-label="Metric"></div>
-              <div class="shared-tabbed-panel">
-                <div class="models-head-row panel-block">
-                  <h3 class="models-title-inline shared-card-title"><span id="config-title">Data setup</span> · <span id="models-label">Models</span></h3>
-                  <div class="shared-segmented-group shared-segmented-sm" role="group" aria-label="Model selection actions" data-i18n-aria="modelSelectionAria">
-                    <button id="btn-all" class="btn-ghost btn-sm" type="button">Select all</button>
-                    <button id="btn-clear" class="btn-ghost btn-sm" type="button">Clear</button>
-                  </div>
-                </div>
-                <div class="panel-block checkbox-wrapper checkbox-wrapper--models selector-block--framed">
-                  <div id="model-list" class="checkbox-list checkbox-list--models"></div>
-                </div>
-                <section class="sim-config-block shared-sim-setup-block shared-controls-row" aria-labelledby="sim-config-title">
-                  <h3 id="sim-config-title" class="shared-plot-title">Simulation setup</h3>
-                  <p id="sim-config-text" class="sim-method-copy">Configure trial counts for Monte Carlo and Bootstrap before running the results.</p>
-                  <div class="select-row">
-                    {% include mlva/widget_stepper_input.html
-                      input_id='mc-trials-input'
-                      label_id='mc-trials-label'
-                      label_text='Monte Carlo simulations'
-                      min=200 max=300000 step=100 value=40000 delta=500
-                    %}
-                    {% include mlva/widget_stepper_input.html
-                      input_id='bs-trials-input'
-                      label_id='bs-trials-label'
-                      label_text='Bootstrap resamples'
-                      min=200 max=300000 step=100 value=40000 delta=500
-                    %}
-                  </div>
-                  <div class="select-row">
-                    {% include mlva/widget_stepper_input.html
-                      input_id='shapiro-ties-input'
-                      label_id='shapiro-ties-label'
-                      label_text='Shapiro–Wilk draws without ties'
-                      min=0 max=20000 step=100 value=200 delta=100
-                    %}
-                  </div>
-                  <button id="run-sim" class="btn-primary btn-block" type="button">Compute results</button>
-                  <p id="sim-progress" class="sim-progress hint shared-status-hint" aria-live="polite"></p>
-                </section>
-              </div>
-            </section>
+        <p id="case-context-note" class="shared-text-body" data-inline-cite></p>
+        <div class="controls-grid shared-controls-grid">
+          {% include mlva/widget_comparison_setup.html %}
 
-            {% include widgets/widget_plot_card.html
-              id_key='chart'
-              title='Histogram + fitted normal'
-            %}
-          </div>
-
-        </main>
+          {% include widgets/widget_plot_card.html
+            id_key='chart'
+            title='Histogram + fitted normal'
+            legend_id='distribution-legend'
+          %}
+        </div>
       </div>
     </section>
   </div>
 
   <section id="results-section" class="hidden">
     {% include widgets/widget_section_heading.html
-      title_id='results-title'
       title='Results'
-      emphasis='strong'
+      title_i18n_key='resultsTitle'
     %}
-    <div id="results-output-block" class="results-output hidden">
-      {% include mlva/widget_model_summary_panel.html
-        sort_enabled=true
-        sortable_columns='best,mean,p90'
-      %}
+    <div class="results-output">
+      {% include mlva/widget_model_summary_panel.html %}
 
       {% include mlva/widget_normality_panel.html %}
 
-      <div class="ablation-results-dummy hidden" aria-hidden="true">
-        <p id="results-method-note" class="results-note">Monte Carlo samples from fitted normals; Bootstrap samples from empirical data with replacement.</p>
-        <div id="sim-output" class="shared-stat-chip"></div>
-        {% include mlva/widget_sim_results_table.html %}
-      </div>
-
       <section id="decision-tree-block" class="hidden">
         {% capture decision_tree_body %}
-          <p id="decision-tree-intro" class="results-note" data-i18n="decisionTreeIntro">Starting from each fixed condition, this view shows the probability of reaching the global best condition.</p>
+          <p class="shared-text-body" data-i18n="decisionTreeIntro">This tree shows a sequential ablation: fix one factor, sweep the other to find the local best, and iterate. Each path gives the probability that this greedy procedure reaches the globally best configuration. Each simulated ablation uses one sampled run per configuration, so seed variance alone can lead it to a suboptimal one. In the MNIST example of the article, the same procedure applied to the mean of each configuration reaches the best one from every starting point. Strong interactions between factors can also lead it away from the optimum.</p>
+          {% comment %} Written for the table of probabilities and not shown for now:
+          <p class="shared-text-body" data-i18n="resultsMethodNote">For each starting condition, the table shows the probability that a sequential ablation strategy (fix one hyperparameter, sweep the other, repeat) reaches the globally best configuration. This probability can vary considerably with the starting point. In the MNIST example of the article, the risk comes from seed variance, and larger interactions between hyperparameters could add to it.</p>
+          {% endcomment %}
           <div id="decision-tree-canvas" class="decision-tree-canvas"></div>
+          <div id="decision-tree-plots" class="plots-grid"></div>
         {% endcapture %}
         {% include widgets/widget_content_box.html
-          panel_class='panel card decision-tree-card'
+          panel_class='panel card'
           title='Decision path tree'
           title_id='decision-tree-title'
           title_i18n_key='decisionTreeTitle'
           title_tone='accent'
           body=decision_tree_body
         %}
-        <div id="decision-tree-plots" class="decision-tree-plots hidden"></div>
       </section>
 
-      <section id="interaction-plot-block" class="panel card prechecks-card widget-box-accent hidden">
-        <h2 id="interaction-plot-title" class="shared-intro-title">ANOVA interaction plot</h2>
-        <p id="interaction-plot-note" class="results-note">Each chart shows the mean metric for every level of one factor, with separate lines for each level of the other factor. Non-parallel lines indicate interaction effects between the two factors.</p>
-        <div id="interaction-plot-container" class="decision-tree-grid"></div>
+      <section id="interaction-plot-block" class="panel card hidden">
+        <h2 class="shared-intro-title" data-i18n="interactionPlotTitle">ANOVA interaction plot</h2>
+        <p class="shared-text-body" data-i18n="interactionPlotNote">An interaction plot of a two-way analysis of variance (ANOVA) shows whether the effect of one factor depends on the level of the other. Each chart traces the mean metric across the levels of one factor, with one line per level of the other. Roughly parallel lines mean that the factors act independently and can be optimized one at a time. Non-parallel lines signal an interaction. If they also cross, the best setting of one factor changes with the other, and a sequential ablation can miss the true optimum even without seed variance.</p>
+        <div id="interaction-plot-container" class="plots-grid"></div>
       </section>
 
-      <section id="seed-percentile-block" class="panel card prechecks-card widget-box-accent hidden">
-        <h2 id="seed-percentile-title" class="shared-intro-title">Seed percentile explorer</h2>
-        <p id="seed-percentile-note" class="results-note">Each mini-histogram shows the distribution of metric values for one condition. Move the slider to select a seed and see where its result falls in each distribution, with the corresponding percentile.</p>
-        <div class="plot-range-controls range-skin-vivid">
+      <section id="seed-percentile-block" class="panel card hidden">
+        <h2 class="shared-intro-title" data-i18n="seedPercentileTitle">Seed percentile explorer</h2>
+        <p id="seed-percentile-none" class="shared-text-body" data-i18n="seedNoSeedNote">In the detection experiments, a consistent seed could not be maintained across training runs due to framework limitations. Per-seed percentile analysis is therefore not available for this preset.</p>
+        <div id="seed-percentile-tool">
+          <p class="shared-text-body" data-i18n="seedPercentileNote">Each mini-histogram shows the metric of one condition over all the seeds. Move the slider to choose a seed. The vertical line marks its result, and the badge shows its percentile. The same seed can rank very differently across conditions, so fixing the random seed does not guarantee consistent or transferable results, and conclusions drawn from a single seed are unreliable (Section 3.3).</p>
           <label class="shared-range-control" for="seed-index-slider">
             <span class="shared-range-label-row">
-              <span id="seed-index-label-text">Seed</span>
+              <span data-i18n="seedSliderLabel">Seed</span>
               <span class="shared-range-value seed-id-display"><span data-i18n="seedIndexLabel">index:</span> <strong id="seed-index-label-value">1</strong>; ID: <code id="seed-id-value"></code></span>
             </span>
             <input id="seed-index-slider" type="range" min="1" max="1" value="1" step="1">
           </label>
+          <div id="seed-percentile-container" class="seed-percentile-grid"></div>
         </div>
-        <div id="seed-percentile-container" class="seed-percentile-grid"></div>
       </section>
     </div>
   </section>
 
-  <div id="interaction-modal-overlay" class="chart-modal-overlay hidden">
-    <div class="chart-modal">
-      <div class="chart-modal-head">
-        <h3 id="interaction-modal-title" class="shared-plot-modal-title" data-i18n="interactionPlotTitle">Interaction plot</h3>
-        <button id="btn-close-interaction-modal" class="btn-outline btn-chart-close" type="button" data-i18n="close">Close</button>
-      </div>
-      <canvas id="interaction-modal-canvas"></canvas>
-    </div>
-  </div>
+  {% include widgets/widget_modal.html
+    overlay_id='decision-tree-modal-overlay'
+    modal_class='chart-modal--fit'
+    title_id='decision-tree-modal-title'
+    close_id='btn-close-decision-tree-modal'
+    body='<div id="decision-tree-modal-canvas" class="decision-tree decision-modal-content"></div>'
+  %}
 
-  <div id="decision-tree-modal-overlay" class="chart-modal-overlay hidden" onclick="event.target===this && window.AblationTestsApp?.closeDecisionTreeModal?.()">
-    <div class="chart-modal" onclick="event.stopPropagation()">
-      <div class="chart-modal-head">
-        <h3 id="decision-tree-modal-title" class="shared-plot-modal-title">Decision path tree</h3>
-        <button id="btn-close-decision-tree-modal" class="btn-outline btn-chart-close" type="button">Close</button>
-      </div>
-      <div id="decision-tree-modal-canvas" class="decision-tree-canvas"></div>
-    </div>
-  </div>
-
-  <div id="chart-modal-overlay" class="chart-modal-overlay hidden" onclick="event.target===this && window.AblationTestsApp?.closeChartModal?.()">
-    <div class="chart-modal" onclick="event.stopPropagation()">
-      <div class="chart-modal-head">
-        <h3 id="chart-modal-title" class="shared-plot-modal-title">Histogram + fitted normal</h3>
-        <button id="btn-close-chart-modal" class="btn-outline btn-chart-close" type="button">Close</button>
-      </div>
-      <canvas id="distribution-chart-modal"></canvas>
-    </div>
-  </div>
+  {% include widgets/widget_modal.html
+    overlay_id='chart-modal-overlay'
+    canvas_id='distribution-chart-modal'
+  %}
 

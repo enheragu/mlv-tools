@@ -1,39 +1,15 @@
-/* Replication Across Machines: tool-specific layout. Shared layout comes from comparison-shell.css. */
+/* Replication Across Machines: only what this page adds. Boxes, tables, tabs, and form controls come from
+   the theme, and the layout of the results from comparison-shell.css. */
 
-.xm-config-note {
-  margin: 0 0 1rem;
-  padding: .65rem .85rem;
-  border-left: 3px solid var(--clr-status-warning, #d29922);
-  background: color-mix(in oklab, var(--clr-status-warning, #d29922) 10%, transparent);
-  border-radius: 6px;
-  font-size: var(--txt-base);
-  line-height: var(--txt-lh-relaxed);
+/* Units of the study: seven at most, so the list shows them all. */
+.xm-units .checkbox-wrapper--models {
+  min-height: 0;
+  max-height: none;
 }
 
-.xm-select-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: .5rem .75rem;
-  margin-top: .75rem;
-}
-
-#results-section > .panel,
-#results-section > div > .panel {
-  margin-top: 1rem;
-}
-
-.xm-card .results-table-wrap {
-  margin-top: .6rem;
-}
-
-#matrix-modes {
-  margin-top: .25rem;
-}
-
-/* Cell x cell matrix: the background grows with the value (--xm-shade in 0..1). */
+/* Matrix of units: the background grows with the value (--xm-shade in 0..1). */
 .xm-matrix td {
-  background: color-mix(in oklab, var(--pal-blue, #58a6ff) calc(var(--xm-shade, 0) * 38%), transparent);
+  background: color-mix(in oklab, var(--pal-blue) calc(var(--xm-shade, 0) * 38%), transparent);
 }
 
 .xm-matrix td.xm-diag {
@@ -41,44 +17,36 @@
   background: none;
 }
 
+/* |Δ| in a heading: the bars stay with what they enclose. */
+.xm-abs {
+  white-space: nowrap;
+}
+
 .xm-shares {
   margin-top: .75rem;
 }
 
-.xm-shares p {
-  margin: 0;
+/* The results that need two units are a part of the list of results, with the same space between boxes. */
+#pair-results {
+  margin-top: 0;
 }
 
-.xm-plot-grid {
-  margin-top: 1rem;
-  align-items: stretch;
-}
-
-.xm-plot-grid--single {
+/* Only CPC18 has the second chart. */
+.xm-plot-grid:has(> .hidden) {
   grid-template-columns: minmax(0, 1fr);
 }
 
-.xm-plot-grid .card {
-  min-height: 480px;
-}
-
-.xm-plot-grid .chart-wrap {
-  flex: 1 1 auto;
-  min-height: 380px;
-}
-
-.xm-scatter-selects {
+.xm-scatter-axes {
   display: flex;
   flex-wrap: wrap;
   gap: .5rem 1rem;
-  margin-top: .5rem;
-  font-size: var(--txt-sm-plus);
-  color: var(--clr-muted);
+  margin-top: .6rem;
 }
 
-.xm-scatter-selects select {
-  min-width: 0;
-  margin-left: .35rem;
+.xm-scatter-axes label {
+  display: inline-flex;
+  align-items: center;
+  gap: .4rem;
 }
 
 .xm-transfer-controls {
@@ -86,34 +54,9 @@
   flex-wrap: wrap;
   align-items: flex-end;
   gap: .75rem;
-  margin-top: .6rem;
 }
 
-.xm-median-row th,
-.xm-median-row td {
-  font-weight: 600;
+.xm-median-row > * {
+  font-weight: var(--txt-w-semibold);
   border-top: 2px solid var(--clr-border);
-}
-
-#chart-modal-canvas {
-  width: 100%;
-  min-height: 60vh;
-}
-
-/* Long column headers of the per-seed table wrap so the table fits more often. */
-#perseed-table th[scope="col"] {
-  white-space: normal;
-  max-width: 8.5rem;
-}
-
-/* Condition tabs: the CPC18 labels are long, so the tabs wrap inside the control column
-   instead of running over the chart next to it. */
-#condition-tabs {
-  display: flex;
-  flex-wrap: wrap;
-  max-width: 100%;
-}
-
-#condition-tabs + .shared-tabbed-panel {
-  height: auto;
 }
