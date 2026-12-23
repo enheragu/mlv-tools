@@ -11,42 +11,31 @@ Versioning note: minor releases mark visible feature jumps; patch releases cover
 maintenance updates, including text and style polish that does not change behavior.
 
 ## [Unreleased]
-- UI: all the pages use the same pieces of the shared theme (chart cards and their windows, tables, tabs, run button, notices), so they look and behave alike, also on phones, with the keyboard, and in the dark theme.
-- UI: the architecture diagrams of the Model & Data Inspector are part of the page, instead of drawings of an external library. They follow the language of the page, fit on phones, and need much less to download.
-- UI: Standardizing Comparisons tells apart the percentiles that it computes from the ones that it shows, and the charts side by side share their vertical scale, so that they can be compared by eye.
-- Bugfix: on phones, the tabs made several pages wider than the screen, which left the menu and the chart windows partly out of it, and the cards of the decision trees overlapped.
-- Bugfix: when a computation failed, for example without connection, the tools asked to start a local API, and trying again could fail until the page was reloaded. They now say what happened and can compute again.
-- Bugfix: Standardizing Comparisons said that it had finished while the normality table was still empty, and kept the curves of the previous selection when going back to one already computed.
+
+## [1.3.0](https://github.com/enheragu/mlv-tools/releases/tag/v1.3.0) - 2026-12-23
+- Feature: Replication Across Machines, a new tool with the cross-machine studies of both articles (MNIST and CPC18), to check on the per-trial data which results carry over to other hardware and software.
+- Feature: the Model & Data Inspector adds a card with the machines of the studies and another for the LLVIP dataset, with two sample night pairs shown under its terms of use.
+- Feature: CPC18 follows its article: the simulations draw from a lognormal fitted to the runs, and Standardizing Comparisons targets the lower tail of the error, since lower is better.
+- Feature: the misranking table of Replication and Comparison also summarizes each model by the mean of its runs, next to the best run, as the tables of both articles do.
+- Feature: the normality table adds the Shapiro–Wilk p-value without ties of the MNIST article, for metrics with discrete values such as the accuracy.
+- Feature: the simulations use 4×10⁴ draws by default, as the articles do, and reuse them for every number of runs, which makes the curves faster and smoother.
+- Data: the CPC18 cases hold the stable configuration on which the article rests. The original protocol, the fragile configuration of the article, has its own sub-tab, with a note on its problems.
+- Data: the CPC18 variance sources give the variance components of the article instead of shares of the sum of squares, and store the error as a positive value, because the negated one made the viewer take the worst run as the best.
+- UI: all the pages share the same pieces (chart cards, tables, tabs, notices), so they look and behave alike, also on phones, with the keyboard, and in the dark theme.
+- UI: the architecture diagrams are part of the page instead of drawings of an external library, so they follow its language, fit on phones, and download faster.
+- UI: Standardizing Comparisons tells apart the percentiles that it computes from the ones that it only shows, and charts side by side share their vertical scale, so they can be compared by eye.
+- Bugfix: some statistics differed slightly from the tables of the articles (skewness, kurtosis, standard deviation, and fitted P90). They now use the same estimators.
+- Bugfix: the global best of the ablation trees is the condition with the best mean, as in both articles, instead of the one with the best single run. Only one CPC18 ablation changes.
 - Bugfix: the histograms piled up the runs beyond their axis in the last bar, which looked like a second peak. They now leave them out and say how many they are.
-- Bugfix: after a change of language, the summary of a computation stayed in the previous one.
-- Bugfix: the link to report a problem asked for a form that the repository did not have. It now opens a short one, with the address of the page already filled in.
-- Bugfix: the links to the Model & Data Inspector and to the About page were shared without their preview image.
-- Docs: Ablation Tests and Standardizing Comparisons describe the data of their MNIST and detection cases, which had a placeholder text.
-- Refactor: the landing page, the menu, and the sitemap come from one list of tools, so a new tool appears in all of them at once.
-- Feature: the About page shows the projects that fund the research behind the tool, with their periods and the funder logos, and every other page names them in one line at the bottom, with a link to the About page.
-- Docs: a *Studies and data* section in the README, with the two studies whose results the tools show, the code that exports their data, their data deposits and the tetera library, which implements the same methods.
-- Docs: acknowledgments in the README, with the projects that fund the work (PID2023-149575OB-I00 and CIPROM/2024/8), the research group where it is developed, and a strip with the project periods and logos, as the funders ask for in the dissemination of results.
-- Docs: `.zenodo.json` with the metadata of the Zenodo record and its related records (the release on GitHub, the code of both studies, which generates the data of the tools, their data deposits and the tetera library), so that every release keeps them without editing the record by hand. `CITATION.cff` cannot hold them; Zenodo reads `.zenodo.json` instead, and GitHub still shows the citation of `CITATION.cff`.
-- Docs: the affiliations in the citation metadata are in Spanish, as both universities ask for in publications.
-- Feature: Replication Across Machines, a new tool with the cross-machine studies of both articles (MNIST on seven GPU cells, CPC18 in the stable and the fragile configurations), so that their tables and figures can be checked on the per-trial data.
-- Feature: hardware card in the Model & Data Inspector, with the machines of the main runs and of the replication across machines.
-- Feature: LLVIP dataset card in the Model & Data Inspector, with two night pairs of the dataset (images 010062 and 210263), shown under its terms of use, which allow non-commercial use with a reference to the LLVIP article.
-- Bugfix: the Model & Data Inspector gives the layers as convolutional/linear and the memory in MiB, as in Table 1 of the MNIST article, leaves blank the values that the articles do not give, and shows only the daytime KAIST images, the ones the study uses.
-- Feature: the misranking table of Replication and Comparison also summarizes each model by the mean of its N runs, next to the best of N and on the same draws, as the tables of both articles do. The summary line states the reference order of each statistic.
-- Data: the CPC18 cases hold the stable configuration on which the CPC18 article rests. The original protocol, which the article calls the fragile configuration, has its own sub-tab in every CPC18 case of Replication and Comparison, Ablation Tests and Standardizing Comparisons, with a note on the problems that the article finds in it. The variance-sources case stores the error as a positive value, as the other cases do, because the negated values made the viewer take the worst run as the best one.
-- Data: the CPC18 variance sources give the variance components of the article (expected mean squares of the random-effects model) instead of the shares of the sum of squares, so the percentages equal its table, and the interaction of BourginMLP in the fragile configuration is the 70% the article reports.
-- Feature: CPC18 follows its article. Monte Carlo draws from a lognormal fitted to the runs, the histogram and the model summary show that lognormal and its P10, and Standardizing Comparisons targets the lower tail of the error, since lower is better.
-- Feature: the normality table adds the Shapiro–Wilk p-value without ties of the MNIST article, for metrics with discrete values such as the accuracy, and its indicator reads that p-value. The number of draws can be set in the simulation setup (200 by default to keep the browser fast, 20000 in the article).
-- Bugfix: skewness and kurtosis use the moment estimators of the articles, and the fitted P90 and the standard deviation of the model summary use the sample standard deviation, so these values equal the tables of both articles (for example, the P90 of VTHS on LLVIP without equalization goes from 96.92 to 96.94).
-- Bugfix: the global best of the ablation trees is the condition with the best mean, as in both articles. Only the CPC18 BourginMLP ablation changes, because its best single run is in another cell.
-- Feature: the simulations use 4×10⁴ draws by default, as the articles do, and the exceedance curves follow the counts of the simulation setup. These curves and the standard error curves reuse each simulation for every number of runs, which makes them faster and smoother.
-- Bugfix: the optional local API runs the same code as the browser, so its decision trees are those of the articles; it also accepts a seed to reproduce a result.
-- Bugfix: *Select all* and *Clear* update the model summary, the summary line of the misranking table shows the reference order instead of a placeholder, the Shapiro–Wilk test also appears on the first computation, which now waits for the statistics package, and its header no longer marks the p-value as a percentage.
-- Bugfix: the Spanish version of Replication and Comparison, Ablation Tests and Standardizing Comparisons no longer shows English texts: the normality summary, the model selection buttons, the decision tree, the interaction plots and their factor names, the seed index, the variance sources, the expand and close buttons, and the author line of the footer, which now comes from the shared theme.
-- Docs: the texts follow both articles: the normality note depends on the fitted family (normal for MNIST and detection, lognormal for CPC18), and the interaction plot, decision tree, exceedance and standard error texts, and the CPC18 variance sources match the final versions. The Spanish is kept in sync, and the result sections of Standardizing Comparisons, which were only in English, are translated.
-- Docs: clearer texts in the four tools and the About page (shorter sentences, consistent terms, American spelling, abbreviations defined at first use), with the Spanish kept in sync.
-- Docs: the figures quoted in the texts follow the final version of the MNIST article (misranking of up to 31%, more than 50% of missed optima only from some starting points, about 43% of reaching the 95th percentile with 13 runs), and the Model & Data Inspector names the static early fusion methods and both datasets of the detection runs, KAIST and LLVIP.
-- Docs: Standardizing Comparisons recommends only the P90, as the MNIST article does, and the MNIST context says that the random seed sets both the weight initialization and the order of the training data.
+- Bugfix: a failed computation, for example without connection, asked to start a local API and could keep failing until the page was reloaded. The tools now say what happened and can compute again.
+- Bugfix: some results were missing or outdated on screen (the normality table on the first computation, the curves of an earlier selection, the summaries after changing the selection or the language).
+- Bugfix: on phones, the tabs made several pages wider than the screen, and the cards of the decision trees overlapped.
+- Bugfix: the Spanish version still showed some texts in English, in tables, plots, and buttons.
+- Bugfix: the link to report a problem now opens a short form with the address of the page filled in, and two pages are shared with their preview image, which was missing.
+- Bugfix: the optional local API gives the same decision trees as the browser, and accepts a seed to reproduce a result.
+- Docs: the texts and figures quoted in the tools follow the final versions of both articles, with shorter sentences, consistent terms, and the Spanish in sync.
+- Docs: the README and the citation metadata link the two studies, their code and data deposits, and the tetera library, which implements the same methods.
+- Docs: the README and the About page acknowledge the projects that fund the work, as the funders ask for.
 
 ## [1.2.2](https://github.com/enheragu/mlv-tools/releases/tag/v1.2.2) - 2026-11-06
 - License: the code is released under the MIT License, except the sample images of the Model & Data Inspector, which keep the licenses of MNIST and KAIST, shown next to them (v1.0.0 was deposited in Zenodo under CC BY 4.0).

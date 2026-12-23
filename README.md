@@ -38,8 +38,7 @@ The tools let you explore the results of two studies on training variability:
   data files of the tools (`raw_data/`).
 - **Data deposits:** the results of every run of the two studies are archived in Zenodo at
   [doi.org/10.5281/zenodo.23977922](https://doi.org/10.5281/zenodo.23977922) and
-  [doi.org/10.5281/zenodo.23978015](https://doi.org/10.5281/zenodo.23978015), public once the articles are
-  published, under the CC BY 4.0 license.
+  [doi.org/10.5281/zenodo.23978015](https://doi.org/10.5281/zenodo.23978015), under the CC BY 4.0 license.
 - **Related software:** [tetera](https://github.com/enheragu/tetera-py)
   ([doi.org/10.5281/zenodo.24971686](https://doi.org/10.5281/zenodo.24971686)), a Python library with the
   variance-aware evaluation methods of both studies.

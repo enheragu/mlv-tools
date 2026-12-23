@@ -4,21 +4,25 @@ type: software
 title: "MLV Tools: Interactive Web Applications for Machine Learning Variance Analysis"
 abstract: >-
   MLV Tools is a collection of interactive, browser-based web applications
-  developed as a companion to the paper "The Impact of Performance Variability
-  on Neural Network Evaluation and its Implications for Model Design". The
-  tools allow researchers to reproduce and explore the paper's results
-  interactively, and apply the same analyses to their own data. It includes:
-  (1) Model & Data Inspector, for visualizing training run distributions across
-  conditions and datasets; (2) Replication and Comparison, for estimating the
-  probability of misranking models due to variance overlap under limited
-  training runs; (3) Ablation Tests, for exploring hyperparameter interactions
-  and quantifying the error probability of sequential ablation strategies; and
-  (4) Standardizing Comparisons, for planning how many training runs are needed
-  to reach a target performance percentile with a given confidence level. All
-  tools run entirely in the browser with no installation required. Available
-  online at https://enheragu.github.io/mlv-tools/. The MIT license covers the
-  code; the sample images keep the licenses of their datasets (MNIST, CC BY-SA
-  3.0; KAIST, CC BY-NC-SA 4.0).
+  developed as a companion to the paper "The Impact of Performance
+  Variability on Neural Network Evaluation and its Implications for Model
+  Design". The tools allow researchers to reproduce and explore the paper's
+  results interactively, and apply the same analyses to their own data. It
+  includes: (1) Model & Data Inspector, for visualizing training run
+  distributions across conditions and datasets; (2) Replication and
+  Comparison, for estimating the probability of misranking models due to
+  variance overlap under limited training runs; (3) Ablation Tests, for
+  exploring hyperparameter interactions and quantifying the error
+  probability of sequential ablation strategies; (4) Standardizing
+  Comparisons, for planning how many training runs are needed to reach a
+  target performance percentile with a given confidence level; and (5)
+  Replication Across Machines, for checking which results carry over to
+  other hardware and software. All tools run entirely in the browser with no
+  installation required. Available online at
+  https://enheragu.github.io/mlv-tools/. The MIT license covers the code;
+  the sample images keep the licenses of their datasets (MNIST, CC BY-SA
+  3.0; KAIST, CC BY-NC-SA 4.0; LLVIP, non-commercial use under its terms of
+  use).
 authors:
   - family-names: Heredia-Aguado
     given-names: Enrique
@@ -46,8 +50,8 @@ keywords:
   - reproducibility
   - ablation study
   - web application
-version: 1.2.2
-date-released: 2026-11-06
+version: 1.3.0
+date-released: 2026-12-23
 license: MIT
 doi: 10.5281/zenodo.20268237
 identifiers:
@@ -57,10 +61,6 @@ identifiers:
   - type: doi
     value: 10.5281/zenodo.20268238
     description: "Version 1.0.0"
-# TBC: only v1.0.0 (uploaded manually) is archived in Zenodo so far. On the first release through the
-# Zenodo-GitHub integration, add its version DOI and, if it is newer than the version above, update
-# `version` and `date-released`. If Zenodo mints a new concept DOI instead of adding the version to this
-# record, set `doi:` to the new concept DOI and keep the two above as the previous record.
 references:
   - type: software
     title: "Performance variability of neural network training on MNIST and YOLO object detection: training and analysis code"
@@ -90,3 +90,29 @@ references:
     doi: 10.5281/zenodo.24013058
     repository-code: "https://github.com/enheragu/cpc18-learning-playground"
     notes: "Its export script generates the CPC18 data files of the viewer (raw_data/) from the per-trial deposit of the article."
+  - type: data
+    title: "Per-trial results: performance variability of neural network training on MNIST and YOLOv8 object detection"
+    authors:
+      - family-names: Heredia-Aguado
+        given-names: Enrique
+      - family-names: Rujano
+        given-names: Alejandro
+      - family-names: Valiente
+        given-names: David
+      - family-names: Gil
+        given-names: Arturo
+    doi: 10.5281/zenodo.23977922
+    notes: "Per-trial deposit from which the MNIST and YOLOv8 data files of the viewer (raw_data/) are exported."
+  - type: data
+    title: "Per-trial results: variance-aware evaluation of CPC18 choice prediction models"
+    authors:
+      - family-names: Heredia-Aguado
+        given-names: Enrique
+      - family-names: Rujano
+        given-names: Alejandro
+      - family-names: Valiente
+        given-names: David
+      - family-names: Gil
+        given-names: Arturo
+    doi: 10.5281/zenodo.23978015
+    notes: "Per-trial deposit from which the CPC18 data files of the viewer (raw_data/) are exported."
