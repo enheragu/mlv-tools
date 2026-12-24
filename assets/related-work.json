@@ -1,11 +1,12 @@
 {
   "repo": "https://github.com/enheragu/mlv-tools",
-  "cite": ["heredia2026ml_variance_tools", "heredia2026variance_analysis_ml"],
+  "cite": ["heredia2026variance_analysis_ml", "heredia2026cpc18", "heredia2026ml_variance_tools"],
   "related": [
     "heredia2026mnist_playground",
     "heredia2026cpc18_playground",
     "heredia2026pertrial_mnist",
     "heredia2026pertrial_cpc18",
+    "heredia2026tetera_software",
     "heredia2025fusion_static"
   ],
   "links": [

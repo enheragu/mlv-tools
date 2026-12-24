@@ -24,12 +24,14 @@ Documentation:
 The tools let you explore the results of two studies on training variability:
 
 > **The MNIST study.** Heredia-Aguado, E., Rujano, A., Ballesta, M., Valiente, D., & Gil, A. *The Impact of Performance
-> Variability on Neural Network Evaluation and its Implications for Model Design*. Manuscript
-> submitted for publication.
+> Variability on Neural Network Evaluation and its Implications for Model Design*. Preprint,
+> arXiv:2612.38964,
+> [doi.org/10.48550/arXiv.2612.38964](https://doi.org/10.48550/arXiv.2612.38964).
 
 > **The CPC18 study.** Heredia-Aguado, E., Rujano, A., Valiente, D., Gil, A., & Payá, L. *Training Variability as a
 > Threat to Conclusion Validity: A Variance-Aware Evaluation Methodology Illustrated on the CPC18 Choice
-> Prediction Benchmark*. Manuscript submitted for publication.
+> Prediction Benchmark*. Preprint, arXiv:2612.38976,
+> [doi.org/10.48550/arXiv.2612.38976](https://doi.org/10.48550/arXiv.2612.38976).
 
 - **Code of the studies:** [mnist-learning-playground](https://github.com/enheragu/mnist-learning-playground)
   ([doi.org/10.5281/zenodo.24003004](https://doi.org/10.5281/zenodo.24003004)) and
@@ -48,7 +50,7 @@ The tools let you explore the results of two studies on training variability:
 If you use these tools, please cite them. The metadata are in [`CITATION.cff`](CITATION.cff), and GitHub's
 *Cite this repository* button exports them as APA or BibTeX. The DOI
 [10.5281/zenodo.20268237](https://doi.org/10.5281/zenodo.20268237) always resolves to the latest release.
-Each release also has its own DOI (v1.0.0: [10.5281/zenodo.20268238](https://doi.org/10.5281/zenodo.20268238)),
+Each release also has its own DOI (v1.3.0: [10.5281/zenodo.25567084](https://doi.org/10.5281/zenodo.25567084)),
 which is the one to cite when reporting results obtained with that version.
 
 ## Acknowledgments

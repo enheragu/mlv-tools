@@ -12,6 +12,9 @@ maintenance updates, including text and style polish that does not change behavi
 
 ## [Unreleased]
 - UI: the icons, the cards of the landing page, and the preview images have the same colors as the pages.
+- Docs: the two studies are cited by their arXiv preprints (arXiv:2612.38964 and arXiv:2612.38976) in the README, the citation metadata, and `.zenodo.json`, so that they can be read from here.
+- Docs: the box of references asks to cite the two articles first, and then the tools, because the tools show the results of both. It also lists tetera, the Python library with the same methods, as related work.
+- Docs: the DOI of version 1.3.0 in the README and the citation metadata.
 
 ## [1.3.0](https://github.com/enheragu/mlv-tools/releases/tag/v1.3.0) - 2026-12-23
 - Feature: Replication Across Machines, a new tool with the cross-machine studies of both articles (MNIST and CPC18), to check on the per-trial data which results carry over to other hardware and software.

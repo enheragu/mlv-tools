@@ -72,6 +72,18 @@
       "relation": "references",
       "resource_type": "software",
       "scheme": "doi"
+    },
+    {
+      "identifier": "10.48550/arXiv.2612.38964",
+      "relation": "isSupplementTo",
+      "resource_type": "publication-preprint",
+      "scheme": "doi"
+    },
+    {
+      "identifier": "10.48550/arXiv.2612.38976",
+      "relation": "references",
+      "resource_type": "publication-preprint",
+      "scheme": "doi"
     }
   ]
 }
